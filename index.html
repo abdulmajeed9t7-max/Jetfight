@@ -95,7 +95,7 @@ function initGame() {
     });
   });
 
-  // Create Heart/V-Shaped Alien Armada Formation (like 1945 arcade screenshot)
+  // Heart/V-Shaped Alien Armada Formation
   const heartPattern = [
     [0,1,1,0,1,1,0],
     [1,1,1,1,1,1,1],
@@ -115,7 +115,7 @@ function initGame() {
   heartPattern.forEach((row, r) => {
     row.forEach((cell, c) => {
       if (cell === 1) {
-        const tier = r % 3; // 0: Silver, 1: Gold Alien, 2: Emerald Boss Alien
+        const tier = r % 3;
         aliens.push({
           id: alienIndex++,
           baseX: startX + c * colGap,
@@ -147,5 +147,368 @@ function spawnExplosion(x, y, scale = 1) {
       vy: Math.sin(a) * sp,
       life: 1,
       decay: 0.03 + Math.random() * 0.025,
-      size: (3 + Math.random()
-             
+      size: (3 + Math.random() * 6) * scale,
+      color: colors[Math.floor(Math.random() * colors.length)]
+    });
+  }
+}
+
+function drawBackground() {
+  ctx.fillStyle = '#334224';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = '#253119';
+  ctx.fillRect(0, 0, canvas.width * 0.18, canvas.height);
+  ctx.fillRect(canvas.width * 0.82, 0, canvas.width * 0.18, canvas.height);
+
+  const track1 = canvas.width * 0.42;
+  const track2 = canvas.width * 0.58;
+  bgScroll = (bgScroll + 2.8) % 24;
+
+  [track1, track2].forEach(tx => {
+    ctx.fillStyle = '#2b241d';
+    for (let y = -24 + bgScroll; y < canvas.height; y += 24) {
+      ctx.fillRect(tx - 16, y, 32, 6);
+    }
+    ctx.fillStyle = '#636e72';
+    ctx.fillRect(tx - 11, 0, 3, canvas.height);
+    ctx.fillRect(tx + 8, 0, 3, canvas.height);
+  });
+
+  terrainProps.forEach(p => {
+    p.y += 0.0042;
+    if (p.y > 1.05) p.y = -0.05;
+    const px = p.x * canvas.width;
+    const py = p.y * canvas.height;
+
+    if (p.type === 'tree') {
+      ctx.fillStyle = '#1b2612';
+      ctx.beginPath();
+      ctx.arc(px, py, p.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#2e401e';
+      ctx.beginPath();
+      ctx.arc(px - 3, py - 3, p.size * 0.7, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (p.type === 'bunker') {
+      ctx.fillStyle = '#4b5348';
+      ctx.fillRect(px - p.size, py - p.size * 0.7, p.size * 2, p.size * 1.4);
+      ctx.strokeStyle = '#2d3436';
+      ctx.strokeRect(px - p.size, py - p.size * 0.7, p.size * 2, p.size * 1.4);
+    } else {
+      ctx.fillStyle = '#4a4e47';
+      ctx.beginPath();
+      ctx.arc(px, py, p.size * 0.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  });
+}
+
+function drawAlliedJet(jet) {
+  ctx.save();
+  ctx.translate(jet.x, jet.y);
+
+  const scale = jet.isWinner ? 1.25 : 0.95;
+  ctx.scale(scale, scale);
+
+  ctx.fillStyle = '#00e5ff';
+  ctx.beginPath();
+  ctx.moveTo(-6, 18); ctx.lineTo(-3, 28 + Math.random() * 8); ctx.lineTo(0, 18);
+  ctx.moveTo(0, 18); ctx.lineTo(3, 28 + Math.random() * 8); ctx.lineTo(6, 18);
+  ctx.fill();
+
+  ctx.fillStyle = jet.bodyColor;
+  ctx.strokeStyle = '#111';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(0, -24);
+  ctx.lineTo(6, -8);
+  ctx.lineTo(24, 6);
+  ctx.lineTo(22, 12);
+  ctx.lineTo(7, 10);
+  ctx.lineTo(11, 20);
+  ctx.lineTo(0, 17);
+  ctx.lineTo(-11, 20);
+  ctx.lineTo(-7, 10);
+  ctx.lineTo(-22, 12);
+  ctx.lineTo(-24, 6);
+  ctx.lineTo(-6, -8);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = jet.wingColor;
+  ctx.fillRect(-18, 6, 6, 4);
+  ctx.fillRect(12, 6, 6, 4);
+
+  ctx.fillStyle = '#81ecec';
+  ctx.beginPath();
+  ctx.ellipse(0, -6, 3.5, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+
+  ctx.font = 'bold 12px Arial';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#000';
+  ctx.lineWidth = 3;
+  ctx.strokeText(`${jet.flag} ${jet.id}`, jet.x, jet.y + 34);
+  ctx.fillText(`${jet.flag} ${jet.id}`, jet.x, jet.y + 34);
+}
+
+function drawAlienShip(alien) {
+  ctx.save();
+  ctx.translate(alien.x, alien.y);
+
+  const colors = [
+    { body: '#dfe6e9', trim: '#d63031' },
+    { body: '#f1c40f', trim: '#e67e22' },
+    { body: '#2ecc71', trim: '#00ff88' }
+  ];
+  const pal = alien.hitFlash > 0 ? { body: '#ffffff', trim: '#ff0000' } : colors[alien.tier];
+  if (alien.hitFlash > 0) alien.hitFlash--;
+
+  ctx.fillStyle = pal.body;
+  ctx.strokeStyle = '#1e272e';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(0, 16);
+  ctx.lineTo(5, 4);
+  ctx.lineTo(20, -4);
+  ctx.lineTo(18, -10);
+  ctx.lineTo(5, -6);
+  ctx.lineTo(8, -15);
+  ctx.lineTo(0, -12);
+  ctx.lineTo(-8, -15);
+  ctx.lineTo(-5, -6);
+  ctx.lineTo(-18, -10);
+  ctx.lineTo(-20, -4);
+  ctx.lineTo(-5, 4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = pal.trim;
+  ctx.beginPath();
+  ctx.arc(-11, -3, 2.5, 0, Math.PI * 2);
+  ctx.arc(11, -3, 2.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function update() {
+  const elapsed = Date.now() - startTime;
+  const progress = Math.min(elapsed / MATCH_DURATION, 1);
+
+  const sway = Math.sin(elapsed * 0.0018) * 26;
+  const aliveAliens = aliens.filter(a => a.alive);
+
+  aliveAliens.forEach(alien => {
+    alien.x = alien.baseX + sway;
+
+    if (Math.random() < 0.0065) {
+      enemyBullets.push({
+        x: alien.x,
+        y: alien.y + 14,
+        vx: (Math.random() - 0.5) * 1.2,
+        vy: 4.2
+      });
+    }
+  });
+
+  allies.forEach(jet => {
+    if (!jet.alive) return;
+
+    jet.phase += 0.045;
+    const aliveCount = allies.filter(a => a.alive).length;
+    const moveRange = (jet.isWinner && aliveCount === 1) ? canvas.width * 0.34 : 18;
+    const centerTarget = (jet.isWinner && aliveCount === 1) ? canvas.width / 2 : jet.baseX;
+    jet.x = centerTarget + Math.sin(jet.phase) * moveRange;
+
+    jet.fireTimer++;
+    const fireRate = (jet.isWinner && aliveCount === 1) ? 6 : 10;
+    if (jet.fireTimer >= fireRate && aliveAliens.length > 0) {
+      jet.fireTimer = 0;
+      if (jet.isWinner) {
+        [-10, 0, 10].forEach(offset => {
+          playerBullets.push({
+            x: jet.x + offset,
+            y: jet.y - 24,
+            vy: -11,
+            color: jet.bulletColor,
+            power: aliveCount === 1 ? 24 : 12
+          });
+        });
+      } else {
+        playerBullets.push({
+          x: jet.x,
+          y: jet.y - 20,
+          vy: -10,
+          color: jet.bulletColor,
+          power: 8
+        });
+      }
+    }
+
+    if (!jet.isWinner && progress >= jet.elimAt) {
+      jet.alive = false;
+      spawnExplosion(jet.x, jet.y, 1.5);
+      addFeed(`💥 ${jet.flag} ${jet.name} JET DOWN!`, '#ff7675');
+    }
+  });
+
+  for (let i = playerBullets.length - 1; i >= 0; i--) {
+    const b = playerBullets[i];
+    b.y += b.vy;
+
+    let hit = false;
+    for (const alien of aliveAliens) {
+      if (Math.abs(b.x - alien.x) < 18 && Math.abs(b.y - alien.y) < 16) {
+        alien.hp -= b.power;
+        alien.hitFlash = 2;
+        hit = true;
+        if (alien.hp <= 0) {
+          alien.alive = false;
+          spawnExplosion(alien.x, alien.y, 1.1);
+        }
+        break;
+      }
+    }
+
+    if (hit || b.y < 60) {
+      playerBullets.splice(i, 1);
+    }
+  }
+
+  if (progress > 0.72 && aliveAliens.length > 0) {
+    const targetAlien = aliveAliens[0];
+    targetAlien.hp -= 4.5;
+    if (targetAlien.hp <= 0) {
+      targetAlien.alive = false;
+      spawnExplosion(targetAlien.x, targetAlien.y, 1.2);
+    }
+  }
+
+  for (let i = enemyBullets.length - 1; i >= 0; i--) {
+    const eb = enemyBullets[i];
+    eb.x += eb.vx;
+    eb.y += eb.vy;
+
+    allies.forEach(jet => {
+      if (jet.alive && jet.isWinner && Math.hypot(eb.x - jet.x, eb.y - jet.y) < 32) {
+        eb.vx = (eb.x < jet.x) ? -4 : 4;
+      }
+    });
+
+    if (eb.y > canvas.height + 10) {
+      enemyBullets.splice(i, 1);
+    }
+  }
+
+  for (let i = explosions.length - 1; i >= 0; i--) {
+    const ex = explosions[i];
+    ex.x += ex.vx;
+    ex.y += ex.vy;
+    ex.life -= ex.decay;
+    if (ex.life <= 0) explosions.splice(i, 1);
+  }
+
+  if (aliens.every(a => !a.alive) && !victory) {
+    victory = true;
+    addFeed(`🏆 PAKISTAN DEFEATED THE ALIENS!`, '#00ff88');
+  }
+}
+
+function draw() {
+  drawBackground();
+
+  const cx = canvas.width / 2;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffd700';
+  ctx.strokeStyle = '#000';
+  ctx.lineWidth = 4;
+  ctx.font = 'bold 16px Arial';
+  ctx.strokeText('6 JETS VS ALIENS! WHO SURVIVES?', cx + 36, 40);
+  ctx.fillText('6 JETS VS ALIENS! WHO SURVIVES?', cx + 36, 40);
+
+  const aliveJetsCount = allies.filter(a => a.alive).length;
+  const aliveAliensCount = aliens.filter(a => a.alive).length;
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 13px Arial';
+  ctx.strokeText(`ALLIES: ${aliveJetsCount}/6   |   ALIENS: ${aliveAliensCount}`, cx + 36, 62);
+  ctx.fillText(`ALLIES: ${aliveJetsCount}/6   |   ALIENS: ${aliveAliensCount}`, cx + 36, 62);
+
+  playerBullets.forEach(b => {
+    ctx.fillStyle = b.color;
+    ctx.beginPath();
+    ctx.ellipse(b.x, b.y, 3.2, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.ellipse(b.x, b.y - 2, 1.5, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  enemyBullets.forEach(eb => {
+    ctx.fillStyle = '#ff1744';
+    ctx.beginPath();
+    ctx.arc(eb.x, eb.y, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(eb.x, eb.y, 2, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  aliens.forEach(a => { if (a.alive) drawAlienShip(a); });
+  allies.forEach(j => { if (j.alive) drawAlliedJet(j); });
+
+  explosions.forEach(ex => {
+    ctx.globalAlpha = ex.life;
+    ctx.fillStyle = ex.color;
+    ctx.beginPath();
+    ctx.arc(ex.x, ex.y, ex.size, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  killFeed.forEach((f, i) => {
+    ctx.font = 'bold 14px Arial';
+    ctx.textAlign = 'center';
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 3;
+    ctx.strokeText(f.text, cx, 92 + i * 20);
+    ctx.fillStyle = f.color;
+    ctx.fillText(f.text, cx, 92 + i * 20);
+  });
+
+  if (victory) {
+    ctx.fillStyle = 'rgba(0, 20, 8, 0.85)';
+    ctx.fillRect(cx - 150, canvas.height * 0.42, 300, 105);
+    ctx.strokeStyle = '#00ff88';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(cx - 150, canvas.height * 0.42, 300, 105);
+
+    ctx.fillStyle = '#ffd700';
+    ctx.font = 'bold 18px Arial';
+    ctx.fillText('🏆 LAST FIGHTER STANDING!', cx, canvas.height * 0.42 + 38);
+
+    ctx.fillStyle = '#00ff88';
+    ctx.font = 'bold 25px Arial';
+    ctx.fillText('🇵🇰 PAKISTAN WINS!', cx, canvas.height * 0.42 + 76);
+  }
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+initGame();
+loop();
+</script>
+</body>
+</html>
