@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>JF-17 Thunder & 6 Nations vs Alien Armada</title>
+<title>JF-17 Thunder & Allies vs Alien Fleet (BUILD #5)</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body {
@@ -28,7 +28,6 @@
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 
-// 9:16 Vertical Shorts/Reels Aspect Ratio
 function resize() {
   const ratio = 9 / 16;
   let w = window.innerWidth;
@@ -41,7 +40,6 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
-// Game State
 let bgScroll = 0;
 let allies = [];
 let aliens = [];
@@ -50,45 +48,44 @@ let enemyBullets = [];
 let explosions = [];
 let killFeed = [];
 let startTime = Date.now();
-const MATCH_DURATION = 42000; // ~42 seconds battle
+const MATCH_DURATION = 42000;
 let victory = false;
 let screenShake = 0;
 
-// 6 Country Fighter Jets (Pakistan is the ONLY jet that survives to the end)
+// 6 Country Fighter Jets - ONLY Pakistan (JF-17 Thunder) survives until the end
 const ALLIED_SQUAD = [
   {
     id: 'RU', country: 'RUSSIA', jetName: 'SU-57',
     bodyColor: '#455a64', trimColor: '#29b6f6', bulletColor: '#4fc3f7',
-    slotX: 0.18, slotY: 0.76, isWinner: false, elimAt: 0.34
+    slotX: 0.18, slotY: 0.75, isWinner: false, elimAt: 0.36
   },
   {
     id: 'PK', country: 'PAKISTAN', jetName: 'JF-17 THUNDER',
     bodyColor: '#1b5e20', trimColor: '#00e676', bulletColor: '#00ff88',
-    slotX: 0.50, slotY: 0.75, isWinner: true, elimAt: 99
+    slotX: 0.50, slotY: 0.74, isWinner: true, elimAt: 99
   },
   {
     id: 'US', country: 'USA', jetName: 'F-22 RAPTOR',
     bodyColor: '#37474f', trimColor: '#ef5350', bulletColor: '#ff7043',
-    slotX: 0.82, slotY: 0.76, isWinner: false, elimAt: 0.70
+    slotX: 0.82, slotY: 0.75, isWinner: false, elimAt: 0.72
   },
   {
     id: 'CN', country: 'CHINA', jetName: 'J-20',
     bodyColor: '#8e2424', trimColor: '#ffd54f', bulletColor: '#ffca28',
-    slotX: 0.20, slotY: 0.89, isWinner: false, elimAt: 0.20
+    slotX: 0.20, slotY: 0.88, isWinner: false, elimAt: 0.20
   },
   {
     id: 'IN', country: 'INDIA', jetName: 'RAFALE',
     bodyColor: '#bf360c', trimColor: '#66bb6a', bulletColor: '#ffb74d',
-    slotX: 0.50, slotY: 0.90, isWinner: false, elimAt: 0.52
+    slotX: 0.50, slotY: 0.89, isWinner: false, elimAt: 0.54
   },
   {
     id: 'TR', country: 'TURKEY', jetName: 'KAAN',
     bodyColor: '#7f1d1d', trimColor: '#ffffff', bulletColor: '#ff5252',
-    slotX: 0.80, slotY: 0.89, isWinner: false, elimAt: 0.12
+    slotX: 0.80, slotY: 0.88, isWinner: false, elimAt: 0.12
   }
 ];
 
-// Terrain Props across full width
 const terrainProps = Array.from({ length: 28 }, (_, i) => ({
   x: (i % 2 === 0) ? 0.04 + Math.random() * 0.22 : 0.74 + Math.random() * 0.22,
   y: Math.random(),
@@ -107,7 +104,6 @@ function initGame() {
   screenShake = 0;
   startTime = Date.now();
 
-  // Spawn 6 Jets spread cleanly across full width
   ALLIED_SQUAD.forEach((sq, idx) => {
     const startX = canvas.width * sq.slotX;
     const startY = canvas.height * sq.slotY;
@@ -126,7 +122,6 @@ function initGame() {
     });
   });
 
-  // Heart/V Alien Formation spread cleanly across full width
   const pattern = [
     [0,1,1,0,1,1,0],
     [1,1,1,1,1,1,1],
@@ -139,7 +134,7 @@ function initGame() {
   const marginX = canvas.width * 0.12;
   const usableW = canvas.width * 0.76;
   const colGap = usableW / (cols - 1);
-  const startY = canvas.height * 0.15;
+  const startY = canvas.height * 0.16;
   const rowGap = canvas.height * 0.052;
 
   let alienIndex = 0;
@@ -190,7 +185,6 @@ function spawnExplosion(x, y, scale = 1.2) {
   }
 }
 
-// Draw Crisp Country Flags on Canvas
 function drawCountryFlag(id, x, y, w, h) {
   ctx.save();
   ctx.translate(x - w / 2, y - h / 2);
@@ -201,17 +195,11 @@ function drawCountryFlag(id, x, y, w, h) {
     ctx.fillStyle = '#01411c';
     ctx.fillRect(w * 0.28, 0, w * 0.72, h);
     ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(w * 0.64, h * 0.5, h * 0.30, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(w * 0.64, h * 0.5, h * 0.30, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#01411c';
-    ctx.beginPath();
-    ctx.arc(w * 0.70, h * 0.44, h * 0.25, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(w * 0.70, h * 0.44, h * 0.25, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(w * 0.75, h * 0.38, h * 0.08, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(w * 0.75, h * 0.38, h * 0.08, 0, Math.PI * 2); ctx.fill();
   } else if (id === 'RU') {
     ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h / 3);
     ctx.fillStyle = '#0039a6'; ctx.fillRect(0, h / 3, w, h / 3);
@@ -301,13 +289,11 @@ function drawProFighterJet(jet) {
   const scale = jet.isWinner ? 1.25 : 1.05;
   ctx.scale(scale, scale);
 
-  // Drop Shadow
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
   ctx.beginPath();
   ctx.ellipse(5, 10, 20, 24, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Twin Afterburners
   const flameLen = 32 + Math.random() * 9;
   ctx.fillStyle = '#00e5ff';
   ctx.beginPath();
@@ -315,7 +301,6 @@ function drawProFighterJet(jet) {
   ctx.moveTo(1, 21); ctx.lineTo(4, flameLen); ctx.lineTo(7, 21);
   ctx.fill();
 
-  // Wingtip Missiles
   ctx.fillStyle = '#eceff1';
   ctx.fillRect(-27, 2, 2.5, 13);
   ctx.fillRect(24.5, 2, 2.5, 13);
@@ -323,7 +308,6 @@ function drawProFighterJet(jet) {
   ctx.fillRect(-27, 0, 2.5, 3);
   ctx.fillRect(24.5, 0, 2.5, 3);
 
-  // Jet Airframe
   ctx.fillStyle = jet.bodyColor;
   ctx.strokeStyle = '#0d1117';
   ctx.lineWidth = 1.5;
@@ -348,12 +332,10 @@ function drawProFighterJet(jet) {
   ctx.fill();
   ctx.stroke();
 
-  // Wing Stripes
   ctx.fillStyle = jet.trimColor;
   ctx.fillRect(-21, 8, 8, 3);
   ctx.fillRect(13, 8, 8, 3);
 
-  // Canopy
   ctx.fillStyle = '#00bcd4';
   ctx.beginPath();
   ctx.ellipse(0, -9, 3.5, 8.5, 0, 0, Math.PI * 2);
@@ -361,7 +343,6 @@ function drawProFighterJet(jet) {
 
   ctx.restore();
 
-  // Flag + Jet Model Badge
   const labelY = jet.y + jet.recoilY + 38;
   const badgeW = jet.isWinner ? 112 : 82;
   const badgeH = 18;
@@ -435,7 +416,6 @@ function update() {
   const sway = Math.sin(elapsed * 0.002) * (canvas.width * 0.045);
   const aliveAliens = aliens.filter(a => a.alive);
 
-  // Alien Physics (Spring back to formation + knockback from bullets)
   aliveAliens.forEach(alien => {
     const targetX = alien.homeX + sway;
     const targetY = alien.homeY + Math.cos(elapsed * 0.0025 + alien.id) * 5;
@@ -460,7 +440,6 @@ function update() {
   const aliveAllies = allies.filter(a => a.alive);
   const isSoloFinale = aliveAllies.length === 1 && aliveAllies[0].isWinner;
 
-  // Allied Jets Physics (Dodge incoming bullets, recoil on fire, solo sweep in finale)
   allies.forEach(jet => {
     if (!jet.alive) return;
 
@@ -475,7 +454,6 @@ function update() {
       desiredY = canvas.height * 0.78;
     }
 
-    // Evasion physics: steer away from nearby enemy bullets
     enemyBullets.forEach(eb => {
       const dx = jet.x - eb.x;
       const dy = jet.y - eb.y;
@@ -492,10 +470,8 @@ function update() {
     jet.x += jet.vx;
     jet.y += jet.vy;
 
-    // Keep within screen bounds
     jet.x = Math.max(canvas.width * 0.14, Math.min(canvas.width * 0.86, jet.x));
 
-    // Fire bullets + apply recoil physics
     jet.fireTimer++;
     const fireRate = isSoloFinale ? 6 : 10;
     if (jet.fireTimer >= fireRate && aliveAliens.length > 0) {
@@ -527,7 +503,6 @@ function update() {
       }
     }
 
-    // Eliminate other 5 jets one by one so ONLY Pakistan survives at the end
     if (!jet.isWinner && progress >= jet.elimAt) {
       jet.alive = false;
       spawnExplosion(jet.x, jet.y, 1.7);
@@ -535,7 +510,6 @@ function update() {
     }
   });
 
-  // Player Bullets Hit Aliens with Knockback Physics
   for (let i = playerBullets.length - 1; i >= 0; i--) {
     const b = playerBullets[i];
     b.x += b.vx;
@@ -545,7 +519,7 @@ function update() {
     for (const alien of aliveAliens) {
       if (Math.abs(b.x - alien.x) < 22 && Math.abs(b.y - alien.y) < 18) {
         alien.hp -= b.power;
-        alien.vy -= 1.4; // Knockback impulse
+        alien.vy -= 1.4;
         alien.hitFlash = 2;
         hit = true;
         if (alien.hp <= 0) {
@@ -561,7 +535,6 @@ function update() {
     }
   }
 
-  // Clear remaining aliens smoothly during Pakistan's solo finale
   if (isSoloFinale && aliveAliens.length > 0) {
     const targetAlien = aliveAliens[0];
     targetAlien.hp -= 5.5;
@@ -571,7 +544,6 @@ function update() {
     }
   }
 
-  // Alien Plasma Bullets
   for (let i = enemyBullets.length - 1; i >= 0; i--) {
     const eb = enemyBullets[i];
     eb.x += eb.vx;
@@ -581,7 +553,6 @@ function update() {
     }
   }
 
-  // Explosions
   for (let i = explosions.length - 1; i >= 0; i--) {
     const ex = explosions[i];
     ex.x += ex.vx;
@@ -592,7 +563,6 @@ function update() {
     if (ex.life <= 0) explosions.splice(i, 1);
   }
 
-  // STRICT VICTORY RULE: Only when ALL 5 other jets are eliminated AND only Pakistan jet remains AND aliens are defeated
   const remainingJets = allies.filter(j => j.alive);
   const onlyPakistanLeft = remainingJets.length === 1 && remainingJets[0].isWinner;
   if (onlyPakistanLeft && aliens.every(a => !a.alive) && !victory) {
@@ -609,15 +579,14 @@ function draw() {
 
   drawBackground();
 
-  // Top Header (Shifted right so Top-Left has clean space for Dog Commentator)
   const cx = canvas.width / 2;
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffd700';
   ctx.strokeStyle = '#000';
   ctx.lineWidth = 4;
   ctx.font = 'bold 15px Arial';
-  ctx.strokeText('6 JETS VS ALIENS! WHO SURVIVES?', cx + 38, 38);
-  ctx.fillText('6 JETS VS ALIENS! WHO SURVIVES?', cx + 38, 38);
+  ctx.strokeText('6 JETS VS ALIENS • BUILD #5', cx + 38, 38);
+  ctx.fillText('6 JETS VS ALIENS • BUILD #5', cx + 38, 38);
 
   const aliveJetsCount = allies.filter(a => a.alive).length;
   const aliveAliensCount = aliens.filter(a => a.alive).length;
@@ -626,7 +595,6 @@ function draw() {
   ctx.strokeText(`JETS: ${aliveJetsCount}/6   |   ALIENS: ${aliveAliensCount}`, cx + 38, 58);
   ctx.fillText(`JETS: ${aliveJetsCount}/6   |   ALIENS: ${aliveAliensCount}`, cx + 38, 58);
 
-  // Player Laser Bolts
   playerBullets.forEach(b => {
     ctx.fillStyle = b.color;
     ctx.beginPath();
@@ -638,7 +606,6 @@ function draw() {
     ctx.fill();
   });
 
-  // Alien Plasma Orbs
   enemyBullets.forEach(eb => {
     ctx.fillStyle = '#ff1744';
     ctx.beginPath();
@@ -650,11 +617,9 @@ function draw() {
     ctx.fill();
   });
 
-  // Aliens & Fighter Jets
   aliens.forEach(a => { if (a.alive) drawAlienShip(a); });
   allies.forEach(j => { if (j.alive) drawProFighterJet(j); });
 
-  // Explosions
   explosions.forEach(ex => {
     ctx.globalAlpha = ex.life;
     ctx.fillStyle = ex.color;
@@ -664,7 +629,6 @@ function draw() {
   });
   ctx.globalAlpha = 1;
 
-  // Kill Feed
   killFeed.forEach((f, i) => {
     ctx.font = 'bold 13px Arial';
     ctx.textAlign = 'center';
@@ -675,7 +639,6 @@ function draw() {
     ctx.fillText(f.text, cx, 86 + i * 19);
   });
 
-  // Final Victory Banner (Only when Pakistan is the sole surviving jet)
   if (victory) {
     const boxY = canvas.height * 0.42;
     ctx.fillStyle = 'rgba(0, 22, 10, 0.9)';
