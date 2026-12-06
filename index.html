@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>105 Countries Marble Race (BUILD #8)</title>
+<title>Double Circle Flag Battle (BUILD #9)</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body {
-    background: #090d16;
+    background: #060913;
     display: flex;
     justify-content: center;
     align-items: center;
@@ -89,75 +89,64 @@ const COUNTRIES_105 = Array.from({ length: 105 }, (_, i) => {
   };
 });
 
-let marbles = [];
-let bumpers = [];
-let dropHoles = [];
+let balls = [];
 let particles = [];
-let outFeed = [];
+let feed = [];
 let winner = null;
 let startTime = Date.now();
-const RACE_DURATION = 42000;
+const MATCH_DURATION = 42000;
+let gapAngle1 = Math.PI * 0.5;
+let gapAngle2 = -Math.PI * 0.5;
 
-function initRace() {
-  marbles = [];
-  bumpers = [];
-  dropHoles = [];
+function getRings() {
+  const cx = canvas.width / 2;
+  const r1 = Math.min(canvas.width * 0.36, canvas.height * 0.21);
+  const cy1 = canvas.height * 0.35;
+
+  const r2 = Math.min(canvas.width * 0.32, canvas.height * 0.185);
+  const cy2 = canvas.height * 0.72;
+
+  return { cx, cy1, r1, cy2, r2 };
+}
+
+function initGame() {
+  balls = [];
   particles = [];
-  outFeed = [];
+  feed = [];
   winner = null;
   startTime = Date.now();
+  gapAngle1 = Math.PI * 0.5;
+  gapAngle2 = -Math.PI * 0.5;
 
-  const trackLeft = canvas.width * 0.08;
-  const trackRight = canvas.width * 0.92;
-  const trackWidth = trackRight - trackLeft;
-  const topBound = canvas.height * 0.16;
-  const bottomBound = canvas.height * 0.91;
-  const trackHeight = bottomBound - topBound;
+  const { cx, cy1, r1 } = getRings();
 
-  // Spawn 105 marbles spread across full width
   COUNTRIES_105.forEach((c, i) => {
-    const r = c.isWinner ? 14 : 11.5;
-    marbles.push({
+    const a = Math.random() * Math.PI * 2;
+    const dist = Math.random() * (r1 * 0.65);
+    balls.push({
       ...c,
-      x: trackLeft + r + 10 + Math.random() * (trackWidth - (r + 10) * 2),
-      y: topBound + 15 + Math.random() * (trackHeight * 0.55),
-      vx: (Math.random() - 0.5) * 6,
-      vy: (Math.random() - 0.5) * 6,
-      r,
+      x: cx + Math.cos(a) * dist,
+      y: cy1 + Math.sin(a) * dist,
+      vx: (Math.random() - 0.5) * 5.2,
+      vy: (Math.random() - 0.5) * 5.2,
+      r: c.isWinner ? 12 : 9.5,
+      stage: 1, // 1 = Top Circle, 2 = Bottom Final Circle
       alive: true,
-      outAt: c.isWinner ? 999 : (0.05 + (i / 105) * 0.86)
+      outAt: c.isWinner ? 999 : (0.05 + (i / 105) * 0.88),
+      qualifyForRing2: c.isWinner || (i < 24)
     });
   });
-
-  // Bumpers spread evenly across full track width & height
-  const rows = 5;
-  for (let row = 0; row < rows; row++) {
-    const cols = row % 2 === 0 ? 4 : 3;
-    const y = topBound + trackHeight * (0.20 + row * 0.16);
-    for (let col = 0; col < cols; col++) {
-      const x = trackLeft + (trackWidth / (cols + 1)) * (col + 1);
-      bumpers.push({ x, y, r: 11 });
-    }
-  }
-
-  // Drop-Holes spread along left, center, and right of track
-  for (let h = 0; h < 6; h++) {
-    const colFrac = h % 3 === 0 ? 0.16 : (h % 3 === 1 ? 0.84 : 0.50);
-    const x = trackLeft + trackWidth * colFrac;
-    const y = topBound + trackHeight * (0.14 + Math.floor(h / 2) * 0.28);
-    dropHoles.push({ x, y, r: 20 });
-  }
 }
 
-function addOutFeed(text) {
-  outFeed.unshift(text);
-  if (outFeed.length > 2) outFeed.pop();
+function addFeed(text, color = '#ff7675') {
+  feed.unshift({ text, color });
+  if (feed.length > 2) feed.pop();
 }
 
-function spawnPop(x, y, color = '#ff5252') {
-  for (let i = 0; i < 16; i++) {
+function spawnBurst(x, y, color = '#ff5252') {
+  for (let i = 0; i < 14; i++) {
     const a = Math.random() * Math.PI * 2;
-    const sp = Math.random() * 4 + 1.2;
+    const sp = Math.random() * 3.8 + 1;
     particles.push({
       x, y,
       vx: Math.cos(a) * sp,
@@ -168,7 +157,7 @@ function spawnPop(x, y, color = '#ff5252') {
   }
 }
 
-function drawFlagMarble(code, x, y, r) {
+function drawFlagBall(code, x, y, r) {
   ctx.save();
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -180,28 +169,22 @@ function drawFlagMarble(code, x, y, r) {
     ctx.fillStyle = '#01411c';
     ctx.fillRect(x - r * 0.45, y - r, r * 1.45, r * 2);
     ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(x + r * 0.30, y, r * 0.48, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(x + r * 0.30, y, r * 0.48, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#01411c';
-    ctx.beginPath();
-    ctx.arc(x + r * 0.44, y - r * 0.1, r * 0.40, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(x + r * 0.44, y - r * 0.1, r * 0.40, 0, Math.PI * 2); ctx.fill();
   } else {
     let hash = 0;
     for (let i = 0; i < code.length; i++) hash = code.charCodeAt(i) + ((hash << 5) - hash);
-    const hue1 = Math.abs(hash) % 360;
-    const hue2 = (hue1 + 140) % 360;
-    ctx.fillStyle = `hsl(${hue1}, 78%, 48%)`;
+    const h1 = Math.abs(hash) % 360;
+    const h2 = (h1 + 140) % 360;
+    ctx.fillStyle = `hsl(${h1}, 76%, 48%)`;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
-    ctx.fillStyle = `hsl(${hue2}, 82%, 54%)`;
+    ctx.fillStyle = `hsl(${h2}, 80%, 54%)`;
     ctx.fillRect(x - r, y, r * 2, r);
   }
 
-  // Glossy marble highlight
   const grad = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
-  grad.addColorStop(0, 'rgba(255,255,255,0.65)');
-  grad.addColorStop(0.55, 'rgba(255,255,255,0.08)');
+  grad.addColorStop(0, 'rgba(255,255,255,0.6)');
   grad.addColorStop(1, 'rgba(0,0,0,0.45)');
   ctx.fillStyle = grad;
   ctx.fillRect(x - r, y - r, r * 2, r * 2);
@@ -209,93 +192,110 @@ function drawFlagMarble(code, x, y, r) {
   ctx.restore();
 
   ctx.strokeStyle = code === 'PK' ? '#00ff88' : 'rgba(255,255,255,0.8)';
-  ctx.lineWidth = code === 'PK' ? 2.5 : 1.2;
+  ctx.lineWidth = code === 'PK' ? 2.4 : 1.1;
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.stroke();
 }
 
+function angleDiff(a, b) {
+  let d = a - b;
+  while (d > Math.PI) d -= Math.PI * 2;
+  while (d < -Math.PI) d += Math.PI * 2;
+  return Math.abs(d);
+}
+
 function update() {
   const elapsed = Date.now() - startTime;
-  const progress = Math.min(elapsed / RACE_DURATION, 1);
+  const progress = Math.min(elapsed / MATCH_DURATION, 1);
 
-  const trackLeft = canvas.width * 0.08;
-  const trackRight = canvas.width * 0.92;
-  const topBound = canvas.height * 0.16;
-  const bottomBound = canvas.height * 0.91;
+  gapAngle1 += 0.022;
+  gapAngle2 -= 0.028;
 
-  const aliveMarbles = marbles.filter(m => m.alive);
+  const { cx, cy1, r1, cy2, r2 } = getRings();
+  const aliveBalls = balls.filter(b => b.alive);
 
-  aliveMarbles.forEach(m => {
-    // Active bouncy physics so marbles stay dynamic throughout the track
-    m.vy += 0.18;
-    m.vx += (Math.random() - 0.5) * 0.45;
-
-    // Speed clamp
-    const speed = Math.hypot(m.vx, m.vy);
-    const maxSp = 7.2;
+  aliveBalls.forEach(b => {
+    const speed = Math.hypot(b.vx, b.vy);
+    const maxSp = b.stage === 2 ? 6.6 : 5.6;
     if (speed > maxSp) {
-      m.vx = (m.vx / speed) * maxSp;
-      m.vy = (m.vy / speed) * maxSp;
+      b.vx = (b.vx / speed) * maxSp;
+      b.vy = (b.vy / speed) * maxSp;
     }
 
-    m.x += m.vx;
-    m.y += m.vy;
+    b.x += b.vx;
+    b.y += b.vy;
 
-    // Left / Right wall bounce
-    if (m.x - m.r < trackLeft) {
-      m.x = trackLeft + m.r;
-      m.vx = Math.abs(m.vx) * 0.9 + 1.2;
-    } else if (m.x + m.r > trackRight) {
-      m.x = trackRight - m.r;
-      m.vx = -Math.abs(m.vx) * 0.9 - 1.2;
-    }
-
-    // Top & Bottom strong bounce so marbles keep racing across full vertical height
-    if (m.y - m.r < topBound) {
-      m.y = topBound + m.r;
-      m.vy = Math.abs(m.vy) * 0.85 + 2.2;
-    } else if (m.y + m.r > bottomBound) {
-      m.y = bottomBound - m.r;
-      m.vy = -(5.5 + Math.random() * 3.0);
-      m.vx += (Math.random() - 0.5) * 4;
-    }
-
-    // Bumper collisions
-    bumpers.forEach(b => {
-      const dx = m.x - b.x;
-      const dy = m.y - b.y;
-      const dist = Math.hypot(dx, dy);
-      const minDist = m.r + b.r;
-      if (dist < minDist && dist > 0) {
-        const nx = dx / dist;
-        const ny = dy / dist;
-        m.x = b.x + nx * (minDist + 1);
-        m.y = b.y + ny * (minDist + 1);
-        m.vx = nx * 5.2 + (Math.random() - 0.5) * 2.5;
-        m.vy = ny * 5.2 - 1.5;
+    if (b.stage === 1) {
+      // Guide qualifiers toward bottom transfer zone into Circle 2 as match progresses
+      if (b.qualifyForRing2 && progress > 0.12) {
+        const targetGapX = cx + Math.cos(gapAngle1) * (r1 * 0.4);
+        const targetGapY = cy1 + Math.sin(gapAngle1) * (r1 * 0.4);
+        b.vx += (targetGapX - b.x) * 0.015;
+        b.vy += (targetGapY - b.y) * 0.015;
       }
-    });
 
-    // Eliminate non-winner marbles when pulled into a drop-hole at their scheduled time
-    if (!m.isWinner && progress >= m.outAt) {
-      const hole = dropHoles[m.id % dropHoles.length];
-      m.x += (hole.x - m.x) * 0.22;
-      m.y += (hole.y - m.y) * 0.22;
+      const dx = b.x - cx;
+      const dy = b.y - cy1;
+      const dist = Math.hypot(dx, dy);
 
-      if (Math.hypot(m.x - hole.x, m.y - hole.y) < 24) {
-        m.alive = false;
-        spawnPop(hole.x, hole.y, '#ff5252');
-        addOutFeed(`❌ ${m.code} (${m.name}) OUT!`);
+      if (dist + b.r >= r1) {
+        const ang = Math.atan2(dy, dx);
+        const nearGap = angleDiff(ang, gapAngle1) < 0.36;
+
+        if (nearGap && b.qualifyForRing2) {
+          // Enter Circle #2 (Bottom Ring)
+          b.stage = 2;
+          b.x = cx + (Math.random() - 0.5) * 20;
+          b.y = cy2 - r2 * 0.45;
+          b.vy = 3.5;
+          spawnBurst(b.x, b.y, '#00e5ff');
+          if (b.isWinner) addFeed(`🇵🇰 PAKISTAN ENTERED CIRCLE #2!`, '#00ff88');
+        } else if (!b.isWinner && progress >= b.outAt) {
+          b.alive = false;
+          spawnBurst(b.x, b.y, '#ff5252');
+          addFeed(`❌ ${b.code} OUT IN CIRCLE #1!`);
+        } else {
+          const nx = dx / dist;
+          const ny = dy / dist;
+          b.x = cx + nx * (r1 - b.r);
+          b.y = cy1 + ny * (r1 - b.r);
+          const dot = b.vx * nx + b.vy * ny;
+          b.vx = (b.vx - 2 * dot * nx) * 0.98;
+          b.vy = (b.vy - 2 * dot * ny) * 0.98;
+        }
+      }
+    } else {
+      // Circle #2 (Final Showdown Ring)
+      const dx = b.x - cx;
+      const dy = b.y - cy2;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist + b.r >= r2) {
+        if (!b.isWinner && progress >= b.outAt) {
+          b.alive = false;
+          spawnBurst(b.x, b.y, '#ff5252');
+          addFeed(`💥 ${b.code} OUT IN CIRCLE #2!`);
+        } else {
+          const nx = dx / dist;
+          const ny = dy / dist;
+          b.x = cx + nx * (r2 - b.r);
+          b.y = cy2 + ny * (r2 - b.r);
+          const dot = b.vx * nx + b.vy * ny;
+          b.vx = (b.vx - 2 * dot * nx) * 0.99;
+          b.vy = (b.vy - 2 * dot * ny) * 0.99;
+        }
       }
     }
   });
 
-  // Marble-to-marble collisions
-  for (let i = 0; i < aliveMarbles.length; i++) {
-    for (let j = i + 1; j < aliveMarbles.length; j++) {
-      const a = aliveMarbles[i];
-      const b = aliveMarbles[j];
+  // Ball-to-ball collisions within same circle
+  for (let i = 0; i < aliveBalls.length; i++) {
+    for (let j = i + 1; j < aliveBalls.length; j++) {
+      const a = aliveBalls[i];
+      const b = aliveBalls[j];
+      if (a.stage !== b.stage) continue;
+
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const dist = Math.hypot(dx, dy);
@@ -309,10 +309,10 @@ function update() {
         b.x += nx * overlap;
         b.y += ny * overlap;
 
-        a.vx -= nx * 1.6;
-        a.vy -= ny * 1.6;
-        b.vx += nx * 1.6;
-        b.vy += ny * 1.6;
+        a.vx -= nx * 1.3;
+        a.vy -= ny * 1.3;
+        b.vx += nx * 1.3;
+        b.vy += ny * 1.3;
       }
     }
   }
@@ -325,96 +325,89 @@ function update() {
     if (p.life <= 0) particles.splice(i, 1);
   }
 
-  const remaining = marbles.filter(m => m.alive);
+  const remaining = balls.filter(b => b.alive);
   if (remaining.length === 1 && remaining[0].isWinner && !winner) {
     winner = remaining[0];
   }
 }
 
+function drawRingWithGap(cx, cy, r, gapAngle, arcSpan, strokeColor, glowColor) {
+  ctx.save();
+  ctx.strokeStyle = strokeColor;
+  ctx.lineWidth = 5;
+  ctx.shadowColor = glowColor;
+  ctx.shadowBlur = 12;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, gapAngle + arcSpan, gapAngle + Math.PI * 2 - arcSpan);
+  ctx.stroke();
+  ctx.restore();
+}
+
 function draw() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  const trackLeft = canvas.width * 0.08;
-  const trackRight = canvas.width * 0.92;
-  const trackWidth = trackRight - trackLeft;
-  const topBound = canvas.height * 0.16;
-  const bottomBound = canvas.height * 0.91;
-
-  // Outer & inner race track
-  ctx.fillStyle = '#0d1321';
+  const bg = ctx.createRadialGradient(
+    canvas.width / 2, canvas.height / 2, 40,
+    canvas.width / 2, canvas.height / 2, canvas.height * 0.65
+  );
+  bg.addColorStop(0, '#131d38');
+  bg.addColorStop(1, '#050811');
+  ctx.fillStyle = bg;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  ctx.fillStyle = '#17223b';
-  ctx.fillRect(trackLeft, topBound, trackWidth, bottomBound - topBound);
-
-  // Track border lines
-  ctx.strokeStyle = '#38bdf8';
-  ctx.lineWidth = 3;
-  ctx.strokeRect(trackLeft, topBound, trackWidth, bottomBound - topBound);
+  const { cx, cy1, r1, cy2, r2 } = getRings();
+  const aliveCount = balls.filter(b => b.alive).length;
 
   // Top Header (Shifted right so Top-Left has space for Dog Commentator)
-  const cx = canvas.width / 2;
-  const aliveCount = marbles.filter(m => m.alive).length;
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffd700';
   ctx.font = 'bold 15px Arial';
-  ctx.fillText('105 MARBLE RACE • BUILD #8', cx + 38, 34);
+  ctx.fillText('DOUBLE CIRCLE BATTLE • BUILD #9', cx + 38, 34);
 
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 13px Arial';
-  ctx.fillText(`MARBLES LEFT: ${aliveCount} / 105`, cx + 38, 55);
+  ctx.fillText(`FLAGS LEFT: ${aliveCount} / 105`, cx + 38, 55);
 
-  outFeed.forEach((msg, idx) => {
-    ctx.fillStyle = '#ff7675';
+  feed.forEach((f, idx) => {
+    ctx.fillStyle = f.color;
     ctx.font = 'bold 12px Arial';
-    ctx.fillText(msg, cx + 25, 76 + idx * 16);
+    ctx.fillText(f.text, cx + 25, 76 + idx * 16);
   });
 
-  // Drop-Holes (Elimination holes across track)
-  dropHoles.forEach(h => {
-    ctx.fillStyle = '#05070d';
-    ctx.beginPath();
-    ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#ef4444';
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
-  });
+  // Ring 1 (Top Arena) & Ring 2 (Bottom Final Arena)
+  drawRingWithGap(cx, cy1, r1, gapAngle1, 0.36, '#38bdf8', '#0ea5e9');
+  drawRingWithGap(cx, cy2, r2, gapAngle2, 0.22, '#f59e0b', '#d97706');
 
-  // Bumpers across track
-  bumpers.forEach(b => {
-    ctx.fillStyle = '#f59e0b';
-    ctx.beginPath();
-    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#fef3c7';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-  });
+  ctx.fillStyle = 'rgba(255,255,255,0.45)';
+  ctx.font = 'bold 10px Arial';
+  ctx.fillText('CIRCLE #1', cx, cy1 - r1 - 8);
+  ctx.fillText('CIRCLE #2 (FINAL)', cx, cy2 - r2 - 8);
 
-  // Marbles
-  marbles.forEach(m => {
-    if (!m.alive) return;
-    drawFlagMarble(m.code, m.x, m.y, m.r);
-    if (m.isWinner || aliveCount <= 6) {
-      ctx.fillStyle = m.isWinner ? '#00ff88' : '#ffffff';
-      ctx.font = 'bold 11px Arial';
+  // Balls
+  balls.forEach(b => {
+    if (!b.alive) return;
+    drawFlagBall(b.code, b.x, b.y, b.r);
+    if (b.isWinner || aliveCount <= 8) {
+      ctx.fillStyle = b.isWinner ? '#00ff88' : '#ffffff';
+      ctx.font = 'bold 10px Arial';
       ctx.textAlign = 'center';
-      ctx.fillText(m.code, m.x, m.y - m.r - 5);
+      ctx.fillText(b.code, b.x, b.y - b.r - 4);
     }
   });
 
+  // Particles
   particles.forEach(p => {
     ctx.globalAlpha = p.life;
     ctx.fillStyle = p.color;
     ctx.beginPath();
-    ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+    ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
     ctx.fill();
   });
   ctx.globalAlpha = 1;
 
+  // Winner Banner
   if (winner) {
-    const boxY = canvas.height * 0.42;
+    const boxY = canvas.height * 0.44;
     ctx.fillStyle = 'rgba(2, 28, 14, 0.92)';
     ctx.fillRect(cx - 150, boxY, 300, 110);
     ctx.strokeStyle = '#00ff88';
@@ -423,7 +416,7 @@ function draw() {
 
     ctx.fillStyle = '#ffd700';
     ctx.font = 'bold 16px Arial';
-    ctx.fillText('🏆 LAST MARBLE STANDING!', cx, boxY + 34);
+    ctx.fillText('🏆 DOUBLE CIRCLE CHAMPION!', cx, boxY + 34);
 
     ctx.fillStyle = '#00ff88';
     ctx.font = 'bold 24px Arial';
@@ -437,7 +430,7 @@ function loop() {
   requestAnimationFrame(loop);
 }
 
-initRace();
+initGame();
 loop();
 </script>
 </body>
