@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>JF-17 Thunder & Allies vs Alien Fleet (BUILD #5)</title>
+<title>105 Countries Marble Race (BUILD #7)</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body {
-    background: #080d06;
+    background: #090d16;
     display: flex;
     justify-content: center;
     align-items: center;
@@ -40,628 +40,396 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
-let bgScroll = 0;
-let allies = [];
-let aliens = [];
-let playerBullets = [];
-let enemyBullets = [];
-let explosions = [];
-let killFeed = [];
-let startTime = Date.now();
-const MATCH_DURATION = 42000;
-let victory = false;
-let screenShake = 0;
-
-// 6 Country Fighter Jets - ONLY Pakistan (JF-17 Thunder) survives until the end
-const ALLIED_SQUAD = [
-  {
-    id: 'RU', country: 'RUSSIA', jetName: 'SU-57',
-    bodyColor: '#455a64', trimColor: '#29b6f6', bulletColor: '#4fc3f7',
-    slotX: 0.18, slotY: 0.75, isWinner: false, elimAt: 0.36
-  },
-  {
-    id: 'PK', country: 'PAKISTAN', jetName: 'JF-17 THUNDER',
-    bodyColor: '#1b5e20', trimColor: '#00e676', bulletColor: '#00ff88',
-    slotX: 0.50, slotY: 0.74, isWinner: true, elimAt: 99
-  },
-  {
-    id: 'US', country: 'USA', jetName: 'F-22 RAPTOR',
-    bodyColor: '#37474f', trimColor: '#ef5350', bulletColor: '#ff7043',
-    slotX: 0.82, slotY: 0.75, isWinner: false, elimAt: 0.72
-  },
-  {
-    id: 'CN', country: 'CHINA', jetName: 'J-20',
-    bodyColor: '#8e2424', trimColor: '#ffd54f', bulletColor: '#ffca28',
-    slotX: 0.20, slotY: 0.88, isWinner: false, elimAt: 0.20
-  },
-  {
-    id: 'IN', country: 'INDIA', jetName: 'RAFALE',
-    bodyColor: '#bf360c', trimColor: '#66bb6a', bulletColor: '#ffb74d',
-    slotX: 0.50, slotY: 0.89, isWinner: false, elimAt: 0.54
-  },
-  {
-    id: 'TR', country: 'TURKEY', jetName: 'KAAN',
-    bodyColor: '#7f1d1d', trimColor: '#ffffff', bulletColor: '#ff5252',
-    slotX: 0.80, slotY: 0.88, isWinner: false, elimAt: 0.12
-  }
+// 105 Countries List (Pakistan marked as final survivor/winner)
+const BASE_COUNTRIES = [
+  { code: 'PK', name: 'PAKISTAN', isWinner: true },
+  { code: 'TR', name: 'TURKEY', isWinner: false },
+  { code: 'SA', name: 'SAUDI ARABIA', isWinner: false },
+  { code: 'AE', name: 'UAE', isWinner: false },
+  { code: 'ID', name: 'INDONESIA', isWinner: false },
+  { code: 'MY', name: 'MALAYSIA', isWinner: false },
+  { code: 'EG', name: 'EGYPT', isWinner: false },
+  { code: 'QA', name: 'QATAR', isWinner: false },
+  { code: 'US', name: 'USA', isWinner: false },
+  { code: 'GB', name: 'UK', isWinner: false },
+  { code: 'DE', name: 'GERMANY', isWinner: false },
+  { code: 'FR', name: 'FRANCE', isWinner: false },
+  { code: 'IT', name: 'ITALY', isWinner: false },
+  { code: 'ES', name: 'SPAIN', isWinner: false },
+  { code: 'NL', name: 'NETHERLANDS', isWinner: false },
+  { code: 'CH', name: 'SWITZERLAND', isWinner: false },
+  { code: 'SE', name: 'SWEDEN', isWinner: false },
+  { code: 'NO', name: 'NORWAY', isWinner: false },
+  { code: 'JP', name: 'JAPAN', isWinner: false },
+  { code: 'KR', name: 'SOUTH KOREA', isWinner: false },
+  { code: 'CN', name: 'CHINA', isWinner: false },
+  { code: 'IN', name: 'INDIA', isWinner: false },
+  { code: 'BR', name: 'BRAZIL', isWinner: false },
+  { code: 'AR', name: 'ARGENTINA', isWinner: false },
+  { code: 'CA', name: 'CANADA', isWinner: false },
+  { code: 'AU', name: 'AUSTRALIA', isWinner: false },
+  { code: 'NZ', name: 'NEW ZEALAND', isWinner: false },
+  { code: 'ZA', name: 'SOUTH AFRICA', isWinner: false },
+  { code: 'NG', name: 'NIGERIA', isWinner: false },
+  { code: 'MA', name: 'MOROCCO', isWinner: false },
+  { code: 'TH', name: 'THAILAND', isWinner: false },
+  { code: 'VN', name: 'VIETNAM', isWinner: false },
+  { code: 'PH', name: 'PHILIPPINES', isWinner: false },
+  { code: 'BD', name: 'BANGLADESH', isWinner: false },
+  { code: 'LK', name: 'SRI LANKA', isWinner: false }
 ];
 
-const terrainProps = Array.from({ length: 28 }, (_, i) => ({
-  x: (i % 2 === 0) ? 0.04 + Math.random() * 0.22 : 0.74 + Math.random() * 0.22,
-  y: Math.random(),
-  type: i % 3 === 0 ? 'bunker' : (i % 2 === 0 ? 'tree' : 'rock'),
-  size: canvas.width * (0.032 + Math.random() * 0.025)
-}));
+const COUNTRIES_105 = Array.from({ length: 105 }, (_, i) => {
+  if (i === 0) return { code: 'PK', name: 'PAKISTAN', isWinner: true };
+  const base = BASE_COUNTRIES[(i % (BASE_COUNTRIES.length - 1)) + 1];
+  const suffix = i >= BASE_COUNTRIES.length ? `-${Math.floor(i / BASE_COUNTRIES.length) + 1}` : '';
+  return {
+    code: base.code,
+    name: `${base.name}${suffix}`,
+    isWinner: false
+  };
+});
 
-function initGame() {
-  allies = [];
-  aliens = [];
-  playerBullets = [];
-  enemyBullets = [];
-  explosions = [];
-  killFeed = [];
-  victory = false;
-  screenShake = 0;
+let marbles = [];
+let bumpers = [];
+let dropHoles = [];
+let particles = [];
+let outFeed = [];
+let winner = null;
+let startTime = Date.now();
+const RACE_DURATION = 42000;
+
+function initRace() {
+  marbles = [];
+  bumpers = [];
+  dropHoles = [];
+  particles = [];
+  outFeed = [];
+  winner = null;
   startTime = Date.now();
 
-  ALLIED_SQUAD.forEach((sq, idx) => {
-    const startX = canvas.width * sq.slotX;
-    const startY = canvas.height * sq.slotY;
-    allies.push({
-      ...sq,
-      homeX: startX,
-      homeY: startY,
-      x: startX,
-      y: startY,
-      vx: 0,
-      vy: 0,
-      recoilY: 0,
+  const trackLeft = canvas.width * 0.14;
+  const trackRight = canvas.width * 0.86;
+  const trackWidth = trackRight - trackLeft;
+
+  // Spawn 105 country marbles at top start chute
+  COUNTRIES_105.forEach((c, i) => {
+    const r = c.isWinner ? 11 : 8.5;
+    marbles.push({
+      ...c,
+      x: trackLeft + r + Math.random() * (trackWidth - r * 2),
+      y: 95 + (i % 7) * 14 + Math.random() * 10,
+      vx: (Math.random() - 0.5) * 3.5,
+      vy: 1.5 + Math.random() * 2.5,
+      r,
       alive: true,
-      phase: idx * 1.15,
-      fireTimer: idx * 3
+      outAt: c.isWinner ? 999 : (0.06 + (i / 105) * 0.84)
     });
   });
 
-  const pattern = [
-    [0,1,1,0,1,1,0],
-    [1,1,1,1,1,1,1],
-    [1,1,1,1,1,1,1],
-    [0,1,1,1,1,1,0],
-    [0,0,1,1,1,0,0]
-  ];
+  // Track Bumpers (pins/pegs that bounce marbles unpredictably)
+  const rows = 7;
+  for (let row = 0; row < rows; row++) {
+    const cols = row % 2 === 0 ? 5 : 4;
+    const y = canvas.height * (0.26 + row * 0.085);
+    for (let col = 0; col < cols; col++) {
+      const span = trackWidth * 0.82;
+      const startX = trackLeft + (trackWidth - span) / 2;
+      const x = cols === 1 ? (trackLeft + trackRight) / 2 : startX + (span / (cols - 1)) * col;
+      bumpers.push({ x, y, r: 9 });
+    }
+  }
 
-  const cols = 7;
-  const marginX = canvas.width * 0.12;
-  const usableW = canvas.width * 0.76;
-  const colGap = usableW / (cols - 1);
-  const startY = canvas.height * 0.16;
-  const rowGap = canvas.height * 0.052;
-
-  let alienIndex = 0;
-  pattern.forEach((row, r) => {
-    row.forEach((cell, c) => {
-      if (cell === 1) {
-        const tier = r % 3;
-        const ax = marginX + c * colGap;
-        const ay = startY + r * rowGap;
-        aliens.push({
-          id: alienIndex++,
-          homeX: ax,
-          homeY: ay,
-          x: ax,
-          y: ay,
-          vx: 0,
-          vy: 0,
-          tier,
-          hp: tier === 2 ? 120 : (tier === 1 ? 85 : 60),
-          alive: true,
-          hitFlash: 0
-        });
-      }
+  // Side / Track Elimination Drop-Holes (No circle — marbles fall into holes to get OUT)
+  for (let h = 0; h < 6; h++) {
+    const isLeft = h % 2 === 0;
+    dropHoles.push({
+      x: isLeft ? trackLeft + 18 : trackRight - 18,
+      y: canvas.height * (0.31 + h * 0.105),
+      r: 17
     });
-  });
+  }
 }
 
-function addFeed(text, color = '#fff') {
-  killFeed.unshift({ text, color });
-  if (killFeed.length > 2) killFeed.pop();
+function addOutFeed(text) {
+  outFeed.unshift(text);
+  if (outFeed.length > 2) outFeed.pop();
 }
 
-function spawnExplosion(x, y, scale = 1.2) {
-  screenShake = Math.max(screenShake, 6 * scale);
-  for (let i = 0; i < 30 * scale; i++) {
+function spawnPop(x, y, color = '#ffd700') {
+  for (let i = 0; i < 14; i++) {
     const a = Math.random() * Math.PI * 2;
-    const sp = (Math.random() * 4.5 + 1.2) * scale;
-    const colors = ['#fff59d', '#ffca28', '#ff7043', '#ff1744', '#ffffff'];
-    explosions.push({
+    const sp = Math.random() * 3.5 + 1;
+    particles.push({
       x, y,
       vx: Math.cos(a) * sp,
       vy: Math.sin(a) * sp,
       life: 1,
-      decay: 0.026 + Math.random() * 0.02,
-      size: (4 + Math.random() * 7) * scale,
-      color: colors[Math.floor(Math.random() * colors.length)]
+      color
     });
   }
 }
 
-function drawCountryFlag(id, x, y, w, h) {
+function drawFlagCircle(code, x, y, r) {
   ctx.save();
-  ctx.translate(x - w / 2, y - h / 2);
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.clip();
 
-  if (id === 'PK') {
+  if (code === 'PK') {
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, w * 0.28, h);
+    ctx.fillRect(x - r, y - r, r * 0.55, r * 2);
     ctx.fillStyle = '#01411c';
-    ctx.fillRect(w * 0.28, 0, w * 0.72, h);
+    ctx.fillRect(x - r * 0.45, y - r, r * 1.45, r * 2);
     ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.arc(w * 0.64, h * 0.5, h * 0.30, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x + r * 0.32, y, r * 0.48, 0, Math.PI * 2);
+    ctx.fill();
     ctx.fillStyle = '#01411c';
-    ctx.beginPath(); ctx.arc(w * 0.70, h * 0.44, h * 0.25, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.arc(w * 0.75, h * 0.38, h * 0.08, 0, Math.PI * 2); ctx.fill();
-  } else if (id === 'RU') {
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h / 3);
-    ctx.fillStyle = '#0039a6'; ctx.fillRect(0, h / 3, w, h / 3);
-    ctx.fillStyle = '#d52b1e'; ctx.fillRect(0, (h / 3) * 2, w, h / 3);
-  } else if (id === 'US') {
-    for (let s = 0; s < 5; s++) {
-      ctx.fillStyle = s % 2 === 0 ? '#b22234' : '#ffffff';
-      ctx.fillRect(0, (h / 5) * s, w, h / 5);
-    }
-    ctx.fillStyle = '#3c3b6e';
-    ctx.fillRect(0, 0, w * 0.45, h * 0.55);
-  } else if (id === 'IN') {
-    ctx.fillStyle = '#ff9933'; ctx.fillRect(0, 0, w, h / 3);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, h / 3, w, h / 3);
-    ctx.fillStyle = '#138808'; ctx.fillRect(0, (h / 3) * 2, w, h / 3);
-    ctx.strokeStyle = '#000080'; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.arc(w / 2, h / 2, h * 0.14, 0, Math.PI * 2); ctx.stroke();
-  } else if (id === 'CN') {
-    ctx.fillStyle = '#de2910'; ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#ffde00';
-    ctx.beginPath(); ctx.arc(w * 0.28, h * 0.35, h * 0.18, 0, Math.PI * 2); ctx.fill();
-  } else if (id === 'TR') {
-    ctx.fillStyle = '#e30a17'; ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.arc(w * 0.42, h * 0.5, h * 0.28, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#e30a17';
-    ctx.beginPath(); ctx.arc(w * 0.48, h * 0.5, h * 0.22, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.arc(w * 0.64, h * 0.5, h * 0.09, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x + r * 0.46, y - r * 0.1, r * 0.40, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // Distinct color patterns per country code
+    let hash = 0;
+    for (let i = 0; i < code.length; i++) hash = code.charCodeAt(i) + ((hash << 5) - hash);
+    const hue1 = Math.abs(hash) % 360;
+    const hue2 = (hue1 + 135) % 360;
+    ctx.fillStyle = `hsl(${hue1}, 75%, 48%)`;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    ctx.fillStyle = `hsl(${hue2}, 80%, 55%)`;
+    ctx.fillRect(x - r, y, r * 2, r);
   }
 
-  ctx.strokeStyle = '#000000';
-  ctx.lineWidth = 1;
-  ctx.strokeRect(0, 0, w, h);
-  ctx.restore();
-}
-
-function drawBackground() {
-  ctx.fillStyle = '#334224';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  ctx.fillStyle = '#253119';
-  ctx.fillRect(0, 0, canvas.width * 0.16, canvas.height);
-  ctx.fillRect(canvas.width * 0.84, 0, canvas.width * 0.16, canvas.height);
-
-  const track1 = canvas.width * 0.42;
-  const track2 = canvas.width * 0.58;
-  bgScroll = (bgScroll + 3.2) % 24;
-
-  [track1, track2].forEach(tx => {
-    ctx.fillStyle = '#2b241d';
-    for (let y = -24 + bgScroll; y < canvas.height; y += 24) {
-      ctx.fillRect(tx - 15, y, 30, 6);
-    }
-    ctx.fillStyle = '#636e72';
-    ctx.fillRect(tx - 10, 0, 3, canvas.height);
-    ctx.fillRect(tx + 7, 0, 3, canvas.height);
-  });
-
-  terrainProps.forEach(p => {
-    p.y += 0.0046;
-    if (p.y > 1.05) p.y = -0.05;
-    const px = p.x * canvas.width;
-    const py = p.y * canvas.height;
-
-    if (p.type === 'tree') {
-      ctx.fillStyle = '#1b2612';
-      ctx.beginPath(); ctx.arc(px, py, p.size, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#2e401e';
-      ctx.beginPath(); ctx.arc(px - 2, py - 2, p.size * 0.7, 0, Math.PI * 2); ctx.fill();
-    } else if (p.type === 'bunker') {
-      ctx.fillStyle = '#4b5348';
-      ctx.fillRect(px - p.size, py - p.size * 0.7, p.size * 2, p.size * 1.4);
-      ctx.strokeStyle = '#2d3436';
-      ctx.strokeRect(px - p.size, py - p.size * 0.7, p.size * 2, p.size * 1.4);
-    } else {
-      ctx.fillStyle = '#4a4e47';
-      ctx.beginPath(); ctx.arc(px, py, p.size * 0.8, 0, Math.PI * 2); ctx.fill();
-    }
-  });
-}
-
-function drawProFighterJet(jet) {
-  ctx.save();
-  ctx.translate(jet.x, jet.y + jet.recoilY);
-
-  const scale = jet.isWinner ? 1.25 : 1.05;
-  ctx.scale(scale, scale);
-
-  ctx.fillStyle = 'rgba(0,0,0,0.35)';
-  ctx.beginPath();
-  ctx.ellipse(5, 10, 20, 24, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  const flameLen = 32 + Math.random() * 9;
-  ctx.fillStyle = '#00e5ff';
-  ctx.beginPath();
-  ctx.moveTo(-7, 21); ctx.lineTo(-4, flameLen); ctx.lineTo(-1, 21);
-  ctx.moveTo(1, 21); ctx.lineTo(4, flameLen); ctx.lineTo(7, 21);
-  ctx.fill();
-
-  ctx.fillStyle = '#eceff1';
-  ctx.fillRect(-27, 2, 2.5, 13);
-  ctx.fillRect(24.5, 2, 2.5, 13);
-  ctx.fillStyle = '#ff1744';
-  ctx.fillRect(-27, 0, 2.5, 3);
-  ctx.fillRect(24.5, 0, 2.5, 3);
-
-  ctx.fillStyle = jet.bodyColor;
-  ctx.strokeStyle = '#0d1117';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(0, -30);
-  ctx.lineTo(4, -19);
-  ctx.lineTo(8, -10);
-  ctx.lineTo(26, 7);
-  ctx.lineTo(24, 14);
-  ctx.lineTo(9, 12);
-  ctx.lineTo(13, 22);
-  ctx.lineTo(5, 20);
-  ctx.lineTo(0, 18);
-  ctx.lineTo(-5, 20);
-  ctx.lineTo(-13, 22);
-  ctx.lineTo(-9, 12);
-  ctx.lineTo(-24, 14);
-  ctx.lineTo(-26, 7);
-  ctx.lineTo(-8, -10);
-  ctx.lineTo(-4, -19);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = jet.trimColor;
-  ctx.fillRect(-21, 8, 8, 3);
-  ctx.fillRect(13, 8, 8, 3);
-
-  ctx.fillStyle = '#00bcd4';
-  ctx.beginPath();
-  ctx.ellipse(0, -9, 3.5, 8.5, 0, 0, Math.PI * 2);
-  ctx.fill();
+  // Glossy glass marble highlight
+  const grad = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
+  grad.addColorStop(0, 'rgba(255,255,255,0.65)');
+  grad.addColorStop(0.5, 'rgba(255,255,255,0.08)');
+  grad.addColorStop(1, 'rgba(0,0,0,0.45)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(x - r, y - r, r * 2, r * 2);
 
   ctx.restore();
 
-  const labelY = jet.y + jet.recoilY + 38;
-  const badgeW = jet.isWinner ? 112 : 82;
-  const badgeH = 18;
-
-  ctx.fillStyle = jet.isWinner ? 'rgba(1, 50, 22, 0.92)' : 'rgba(10, 15, 22, 0.88)';
-  ctx.strokeStyle = jet.isWinner ? '#00ff88' : 'rgba(255,255,255,0.45)';
-  ctx.lineWidth = jet.isWinner ? 1.8 : 1;
+  ctx.strokeStyle = code === 'PK' ? '#00ff88' : 'rgba(255,255,255,0.75)';
+  ctx.lineWidth = code === 'PK' ? 2.2 : 1.1;
   ctx.beginPath();
-  ctx.roundRect(jet.x - badgeW / 2, labelY - 11, badgeW, badgeH, 5);
-  ctx.fill();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.stroke();
-
-  drawCountryFlag(jet.id, jet.x - badgeW / 2 + 11, labelY - 2, 15, 10);
-
-  ctx.fillStyle = jet.isWinner ? '#00ff88' : '#ffffff';
-  ctx.font = 'bold 9.5px Arial';
-  ctx.textAlign = 'left';
-  ctx.fillText(jet.jetName, jet.x - badgeW / 2 + 22, labelY + 1);
-}
-
-function drawAlienShip(alien) {
-  ctx.save();
-  ctx.translate(alien.x, alien.y);
-
-  const colors = [
-    { body: '#eceff1', wing: '#b0bec5', core: '#ff1744' },
-    { body: '#ffd54f', wing: '#ffb300', core: '#ff3d00' },
-    { body: '#69f0ae', wing: '#00c853', core: '#00e5ff' }
-  ];
-  const pal = alien.hitFlash > 0
-    ? { body: '#ffffff', wing: '#ffffff', core: '#ff0000' }
-    : colors[alien.tier];
-  if (alien.hitFlash > 0) alien.hitFlash--;
-
-  ctx.fillStyle = pal.body;
-  ctx.strokeStyle = '#102027';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(0, 18);
-  ctx.lineTo(5, 5);
-  ctx.lineTo(22, -4);
-  ctx.lineTo(19, -11);
-  ctx.lineTo(6, -7);
-  ctx.lineTo(9, -16);
-  ctx.lineTo(0, -13);
-  ctx.lineTo(-9, -16);
-  ctx.lineTo(-6, -7);
-  ctx.lineTo(-19, -11);
-  ctx.lineTo(-22, -4);
-  ctx.lineTo(-5, 5);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = pal.core;
-  ctx.beginPath();
-  ctx.arc(0, 2, 3, 0, Math.PI * 2);
-  ctx.arc(-12, -4, 2.2, 0, Math.PI * 2);
-  ctx.arc(12, -4, 2.2, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.restore();
 }
 
 function update() {
   const elapsed = Date.now() - startTime;
-  const progress = Math.min(elapsed / MATCH_DURATION, 1);
+  const progress = Math.min(elapsed / RACE_DURATION, 1);
 
-  if (screenShake > 0) screenShake *= 0.85;
+  const trackLeft = canvas.width * 0.14;
+  const trackRight = canvas.width * 0.86;
+  const finishY = canvas.height * 0.92;
+  const gravity = 0.16;
 
-  const sway = Math.sin(elapsed * 0.002) * (canvas.width * 0.045);
-  const aliveAliens = aliens.filter(a => a.alive);
+  const aliveMarbles = marbles.filter(m => m.alive);
 
-  aliveAliens.forEach(alien => {
-    const targetX = alien.homeX + sway;
-    const targetY = alien.homeY + Math.cos(elapsed * 0.0025 + alien.id) * 5;
+  aliveMarbles.forEach(m => {
+    m.vy += gravity;
+    m.vx += (Math.random() - 0.5) * 0.25;
 
-    alien.vx += (targetX - alien.x) * 0.04;
-    alien.vy += (targetY - alien.y) * 0.04;
-    alien.vx *= 0.86;
-    alien.vy *= 0.86;
-    alien.x += alien.vx;
-    alien.y += alien.vy;
-
-    if (Math.random() < 0.007) {
-      enemyBullets.push({
-        x: alien.x,
-        y: alien.y + 16,
-        vx: (Math.random() - 0.5) * 1.5,
-        vy: 4.5
-      });
-    }
-  });
-
-  const aliveAllies = allies.filter(a => a.alive);
-  const isSoloFinale = aliveAllies.length === 1 && aliveAllies[0].isWinner;
-
-  allies.forEach(jet => {
-    if (!jet.alive) return;
-
-    jet.phase += 0.045;
-    jet.recoilY *= 0.75;
-
-    let desiredX = jet.homeX + Math.sin(jet.phase) * 18;
-    let desiredY = jet.homeY;
-
-    if (isSoloFinale) {
-      desiredX = (canvas.width / 2) + Math.sin(jet.phase * 1.25) * (canvas.width * 0.34);
-      desiredY = canvas.height * 0.78;
+    // Gentle upward/side wave so marbles race dramatically down the vertical track
+    if (m.y > finishY - 25) {
+      m.vy = -(3.2 + Math.random() * 2.2);
+      m.vx += (Math.random() - 0.5) * 4;
     }
 
-    enemyBullets.forEach(eb => {
-      const dx = jet.x - eb.x;
-      const dy = jet.y - eb.y;
+    m.x += m.vx;
+    m.y += m.vy;
+
+    // Wall bounces
+    if (m.x - m.r < trackLeft) {
+      m.x = trackLeft + m.r;
+      m.vx = Math.abs(m.vx) * 0.82;
+    } else if (m.x + m.r > trackRight) {
+      m.x = trackRight - m.r;
+      m.vx = -Math.abs(m.vx) * 0.82;
+    }
+
+    if (m.y < 110) {
+      m.y = 110;
+      m.vy = Math.abs(m.vy) * 0.7;
+    }
+
+    // Bumper collisions
+    bumpers.forEach(b => {
+      const dx = m.x - b.x;
+      const dy = m.y - b.y;
       const dist = Math.hypot(dx, dy);
-      if (dist < 58 && dy > -20) {
-        jet.vx += (dx > 0 ? 1 : -1) * 0.85;
+      const minDist = m.r + b.r;
+      if (dist < minDist && dist > 0) {
+        const nx = dx / dist;
+        const ny = dy / dist;
+        m.x = b.x + nx * (minDist + 1);
+        m.y = b.y + ny * (minDist + 1);
+        m.vx = nx * 4.5 + (Math.random() - 0.5) * 2;
+        m.vy = ny * 4.5 - 1.2;
       }
     });
 
-    jet.vx += (desiredX - jet.x) * 0.045;
-    jet.vy += (desiredY - jet.y) * 0.05;
-    jet.vx *= 0.85;
-    jet.vy *= 0.85;
-    jet.x += jet.vx;
-    jet.y += jet.vy;
+    // Elimination when reaching scheduled out moment near a drop-hole
+    if (!m.isWinner && progress >= m.outAt) {
+      const nearestHole = dropHoles[Math.floor(Math.random() * dropHoles.length)];
+      m.x += (nearestHole.x - m.x) * 0.18;
+      m.y += (nearestHole.y - m.y) * 0.18;
 
-    jet.x = Math.max(canvas.width * 0.14, Math.min(canvas.width * 0.86, jet.x));
-
-    jet.fireTimer++;
-    const fireRate = isSoloFinale ? 6 : 10;
-    if (jet.fireTimer >= fireRate && aliveAliens.length > 0) {
-      jet.fireTimer = 0;
-      jet.recoilY = 3.5;
-
-      if (jet.isWinner) {
-        [-11, 0, 11].forEach(offset => {
-          playerBullets.push({
-            x: jet.x + offset,
-            y: jet.y - 30,
-            vx: offset * 0.06,
-            vy: -12,
-            color: jet.bulletColor,
-            power: isSoloFinale ? 28 : 12
-          });
-        });
-      } else {
-        [-6, 6].forEach(offset => {
-          playerBullets.push({
-            x: jet.x + offset,
-            y: jet.y - 24,
-            vx: 0,
-            vy: -11,
-            color: jet.bulletColor,
-            power: 6
-          });
-        });
+      if (Math.hypot(m.x - nearestHole.x, m.y - nearestHole.y) < 22) {
+        m.alive = false;
+        spawnPop(nearestHole.x, nearestHole.y, '#ff5252');
+        addOutFeed(`❌ ${m.code} (${m.name}) OUT!`);
       }
-    }
-
-    if (!jet.isWinner && progress >= jet.elimAt) {
-      jet.alive = false;
-      spawnExplosion(jet.x, jet.y, 1.7);
-      addFeed(`💥 ${jet.country} (${jet.jetName}) ELIMINATED!`, '#ff7675');
     }
   });
 
-  for (let i = playerBullets.length - 1; i >= 0; i--) {
-    const b = playerBullets[i];
-    b.x += b.vx;
-    b.y += b.vy;
+  // Marble-to-marble collisions
+  for (let i = 0; i < aliveMarbles.length; i++) {
+    for (let j = i + 1; j < aliveMarbles.length; j++) {
+      const a = aliveMarbles[i];
+      const b = aliveMarbles[j];
+      const dx = b.x - a.x;
+      const dy = b.y - a.y;
+      const dist = Math.hypot(dx, dy);
+      const minDist = a.r + b.r;
+      if (dist < minDist && dist > 0) {
+        const nx = dx / dist;
+        const ny = dy / dist;
+        const overlap = (minDist - dist) * 0.5;
+        a.x -= nx * overlap;
+        a.y -= ny * overlap;
+        b.x += nx * overlap;
+        b.y += ny * overlap;
 
-    let hit = false;
-    for (const alien of aliveAliens) {
-      if (Math.abs(b.x - alien.x) < 22 && Math.abs(b.y - alien.y) < 18) {
-        alien.hp -= b.power;
-        alien.vy -= 1.4;
-        alien.hitFlash = 2;
-        hit = true;
-        if (alien.hp <= 0) {
-          alien.alive = false;
-          spawnExplosion(alien.x, alien.y, 1.25);
-        }
-        break;
+        a.vx -= nx * 1.4;
+        a.vy -= ny * 1.4;
+        b.vx += nx * 1.4;
+        b.vy += ny * 1.4;
       }
     }
-
-    if (hit || b.y < 60) {
-      playerBullets.splice(i, 1);
-    }
   }
 
-  if (isSoloFinale && aliveAliens.length > 0) {
-    const targetAlien = aliveAliens[0];
-    targetAlien.hp -= 5.5;
-    if (targetAlien.hp <= 0) {
-      targetAlien.alive = false;
-      spawnExplosion(targetAlien.x, targetAlien.y, 1.35);
-    }
+  // Particles
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life -= 0.035;
+    if (p.life <= 0) particles.splice(i, 1);
   }
 
-  for (let i = enemyBullets.length - 1; i >= 0; i--) {
-    const eb = enemyBullets[i];
-    eb.x += eb.vx;
-    eb.y += eb.vy;
-    if (eb.y > canvas.height + 15) {
-      enemyBullets.splice(i, 1);
-    }
-  }
-
-  for (let i = explosions.length - 1; i >= 0; i--) {
-    const ex = explosions[i];
-    ex.x += ex.vx;
-    ex.y += ex.vy;
-    ex.vx *= 0.94;
-    ex.vy *= 0.94;
-    ex.life -= ex.decay;
-    if (ex.life <= 0) explosions.splice(i, 1);
-  }
-
-  const remainingJets = allies.filter(j => j.alive);
-  const onlyPakistanLeft = remainingJets.length === 1 && remainingJets[0].isWinner;
-  if (onlyPakistanLeft && aliens.every(a => !a.alive) && !victory) {
-    victory = true;
-    addFeed(`🏆 JF-17 THUNDER LAST JET STANDING!`, '#00ff88');
+  // Winner declared ONLY when Pakistan is the sole surviving marble
+  const remaining = marbles.filter(m => m.alive);
+  if (remaining.length === 1 && remaining[0].isWinner && !winner) {
+    winner = remaining[0];
   }
 }
 
 function draw() {
-  ctx.save();
-  if (screenShake > 0.2) {
-    ctx.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
-  }
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-  drawBackground();
+  const trackLeft = canvas.width * 0.14;
+  const trackRight = canvas.width * 0.86;
+  const trackWidth = trackRight - trackLeft;
 
+  // Side walls & vertical race lane
+  ctx.fillStyle = '#111827';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.fillStyle = '#192338';
+  ctx.fillRect(trackLeft, 0, trackWidth, canvas.height);
+
+  // Track rails
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(trackLeft, 0); ctx.lineTo(trackLeft, canvas.height);
+  ctx.moveTo(trackRight, 0); ctx.lineTo(trackRight, canvas.height);
+  ctx.stroke();
+
+  // Top Header (Shifted right so Top-Left stays clear for Dog Commentator)
   const cx = canvas.width / 2;
+  const aliveCount = marbles.filter(m => m.alive).length;
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffd700';
-  ctx.strokeStyle = '#000';
-  ctx.lineWidth = 4;
   ctx.font = 'bold 15px Arial';
-  ctx.strokeText('6 JETS VS ALIENS • BUILD #5', cx + 38, 38);
-  ctx.fillText('6 JETS VS ALIENS • BUILD #5', cx + 38, 38);
+  ctx.fillText('105 MARBLE RACE • BUILD #7', cx + 38, 36);
 
-  const aliveJetsCount = allies.filter(a => a.alive).length;
-  const aliveAliensCount = aliens.filter(a => a.alive).length;
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 12.5px Arial';
-  ctx.strokeText(`JETS: ${aliveJetsCount}/6   |   ALIENS: ${aliveAliensCount}`, cx + 38, 58);
-  ctx.fillText(`JETS: ${aliveJetsCount}/6   |   ALIENS: ${aliveAliensCount}`, cx + 38, 58);
+  ctx.font = 'bold 13px Arial';
+  ctx.fillText(`MARBLES LEFT: ${aliveCount} / 105`, cx + 38, 58);
 
-  playerBullets.forEach(b => {
-    ctx.fillStyle = b.color;
-    ctx.beginPath();
-    ctx.ellipse(b.x, b.y, 3.5, 10, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.ellipse(b.x, b.y - 2, 1.5, 4.5, 0, 0, Math.PI * 2);
-    ctx.fill();
+  // Out Feed
+  outFeed.forEach((msg, idx) => {
+    ctx.fillStyle = '#ff7675';
+    ctx.font = 'bold 12.5px Arial';
+    ctx.fillText(msg, cx + 25, 80 + idx * 17);
   });
 
-  enemyBullets.forEach(eb => {
-    ctx.fillStyle = '#ff1744';
+  // Drop-Holes (Elimination traps)
+  dropHoles.forEach(h => {
+    ctx.fillStyle = '#05070d';
     ctx.beginPath();
-    ctx.arc(eb.x, eb.y, 4.8, 0, Math.PI * 2);
+    ctx.arc(h.x, h.y, h.r, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(eb.x, eb.y, 2, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 2;
+    ctx.stroke();
   });
 
-  aliens.forEach(a => { if (a.alive) drawAlienShip(a); });
-  allies.forEach(j => { if (j.alive) drawProFighterJet(j); });
-
-  explosions.forEach(ex => {
-    ctx.globalAlpha = ex.life;
-    ctx.fillStyle = ex.color;
+  // Bumpers
+  bumpers.forEach(b => {
+    ctx.fillStyle = '#f59e0b';
     ctx.beginPath();
-    ctx.arc(ex.x, ex.y, ex.size, 0, Math.PI * 2);
+    ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#fef3c7';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  });
+
+  // Marbles
+  marbles.forEach(m => {
+    if (!m.alive) return;
+    drawFlagCircle(m.code, m.x, m.y, m.r);
+    if (m.isWinner || aliveCount <= 8) {
+      ctx.fillStyle = m.isWinner ? '#00ff88' : '#ffffff';
+      ctx.font = 'bold 10px Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText(m.code, m.x, m.y - m.r - 4);
+    }
+  });
+
+  // Pop particles
+  particles.forEach(p => {
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
     ctx.fill();
   });
   ctx.globalAlpha = 1;
 
-  killFeed.forEach((f, i) => {
-    ctx.font = 'bold 13px Arial';
-    ctx.textAlign = 'center';
-    ctx.strokeStyle = '#000';
-    ctx.lineWidth = 3.5;
-    ctx.strokeText(f.text, cx, 86 + i * 19);
-    ctx.fillStyle = f.color;
-    ctx.fillText(f.text, cx, 86 + i * 19);
-  });
-
-  if (victory) {
+  // Winner Banner
+  if (winner) {
     const boxY = canvas.height * 0.42;
-    ctx.fillStyle = 'rgba(0, 22, 10, 0.9)';
-    ctx.fillRect(cx - 154, boxY, 308, 118);
+    ctx.fillStyle = 'rgba(2, 28, 14, 0.92)';
+    ctx.fillRect(cx - 150, boxY, 300, 110);
     ctx.strokeStyle = '#00ff88';
     ctx.lineWidth = 3;
-    ctx.strokeRect(cx - 154, boxY, 308, 118);
+    ctx.strokeRect(cx - 150, boxY, 300, 110);
 
     ctx.fillStyle = '#ffd700';
     ctx.font = 'bold 16px Arial';
-    ctx.fillText('🏆 LAST JET STANDING!', cx, boxY + 32);
+    ctx.fillText('🏆 LAST MARBLE STANDING!', cx, boxY + 34);
 
-    drawCountryFlag('PK', cx - 98, boxY + 64, 26, 18);
     ctx.fillStyle = '#00ff88';
-    ctx.font = 'bold 23px Arial';
-    ctx.fillText('PAKISTAN WINS!', cx + 16, boxY + 72);
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 13px Arial';
-    ctx.fillText('JF-17 THUNDER', cx, boxY + 100);
+    ctx.font = 'bold 24px Arial';
+    ctx.fillText('🇵🇰 PAKISTAN WINS!', cx, boxY + 72);
   }
-
-  ctx.restore();
 }
 
 function loop() {
@@ -670,7 +438,7 @@ function loop() {
   requestAnimationFrame(loop);
 }
 
-initGame();
+initRace();
 loop();
 </script>
 </body>
