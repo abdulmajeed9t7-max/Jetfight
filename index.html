@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>3 Circles Country Flag Battle (BUILD #13)</title>
+<title>105 Flags Ring Cut Battle (BUILD #14)</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body {
@@ -96,19 +96,20 @@ let winner = null;
 let startTime = Date.now();
 const MATCH_DURATION = 45000;
 
-let cut1 = 0.3;
-let cut2 = 2.4;
-let cut3 = 4.5;
-const cutSpan1 = 0.44;
-const cutSpan2 = 0.44;
-const cutSpan3 = 0.46;
+// 3 Concentric Rings with clean rotating cuts
+let cut1 = 0.25;
+let cut2 = 2.35;
+let cut3 = 4.45;
+const cutSpan1 = 0.48;
+const cutSpan2 = 0.48;
+const cutSpan3 = 0.50;
 
 function getThreeCircles() {
   const cx = canvas.width / 2;
   const cy = canvas.height * 0.56;
   const maxR = Math.min(canvas.width * 0.44, canvas.height * 0.28);
-  const r1 = maxR * 0.46;
-  const r2 = maxR * 0.73;
+  const r1 = maxR * 0.48;
+  const r2 = maxR * 0.74;
   const r3 = maxR * 1.00;
   return { cx, cy, r1, r2, r3 };
 }
@@ -119,15 +120,18 @@ function initGame() {
   feed = [];
   winner = null;
   startTime = Date.now();
-  cut1 = 0.3;
-  cut2 = 2.4;
-  cut3 = 4.5;
+  cut1 = 0.25;
+  cut2 = 2.35;
+  cut3 = 4.45;
 
   const { cx, cy, r1 } = getThreeCircles();
 
-  COUNTRIES_105.forEach((c, i) => {
+  // Shuffle order so Pakistan isn't stuck in a predictable corner
+  const shuffled = [...COUNTRIES_105].sort(() => Math.random() - 0.5);
+
+  shuffled.forEach((c, i) => {
     const a = (Math.PI * 2 / 105) * i + Math.random() * 0.25;
-    const dist = Math.random() * (r1 * 0.55);
+    const dist = Math.random() * (r1 * 0.58);
     const speed = 3.8 + Math.random() * 2.6;
     balls.push({
       ...c,
@@ -135,7 +139,7 @@ function initGame() {
       y: cy + Math.sin(a) * dist,
       vx: Math.cos(a + 1.1) * speed,
       vy: Math.sin(a + 1.1) * speed,
-      r: c.isWinner ? 10.5 : 8.2,
+      r: 8.5, // Uniform size for all flags so none stands out early
       ring: 1,
       alive: true,
       exitTrigger: c.isWinner ? 999 : (0.04 + (i / 105) * 0.90)
@@ -162,7 +166,6 @@ function spawnBurst(x, y, color = '#ff5252') {
   }
 }
 
-// Render ONLY Country Flag inside Ball (NO text or labels on ball)
 function drawPureFlagBall(code, x, y, r) {
   ctx.save();
   ctx.beginPath();
@@ -271,7 +274,6 @@ function drawPureFlagBall(code, x, y, r) {
     ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#002776'; ctx.beginPath(); ctx.arc(x, y, r * 0.26, 0, Math.PI * 2); ctx.fill();
   } else {
-    // Distinct multi-band flag look for remaining countries
     let hash = 0;
     for (let i = 0; i < code.length; i++) hash = code.charCodeAt(i) + ((hash << 5) - hash);
     const h1 = Math.abs(hash) % 360;
@@ -282,7 +284,6 @@ function drawPureFlagBall(code, x, y, r) {
     ctx.fillStyle = `hsl(${h3}, 76%, 45%)`; ctx.fillRect(left, top + (size / 3) * 2, size, size / 3);
   }
 
-  // Glassy marble reflection
   const grad = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
   grad.addColorStop(0, 'rgba(255,255,255,0.55)');
   grad.addColorStop(1, 'rgba(0,0,0,0.42)');
@@ -291,8 +292,9 @@ function drawPureFlagBall(code, x, y, r) {
 
   ctx.restore();
 
-  ctx.strokeStyle = code === 'PK' ? '#00ff88' : 'rgba(255,255,255,0.85)';
-  ctx.lineWidth = code === 'PK' ? 2.4 : 1.1;
+  // Uniform subtle border across all 105 flags
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)';
+  ctx.lineWidth = 1.1;
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.stroke();
@@ -338,12 +340,6 @@ function update() {
       const dCut = Math.hypot(toCutX, toCutY) || 1;
       b.vx += (toCutX / dCut) * 0.28;
       b.vy += (toCutY / dCut) * 0.28;
-    } else if (b.isWinner) {
-      const toCenterX = cx - b.x;
-      const toCenterY = cy - b.y;
-      const dCen = Math.hypot(toCenterX, toCenterY) || 1;
-      b.vx += (toCenterX / dCen) * 0.08;
-      b.vy += (toCenterY / dCen) * 0.08;
     }
 
     const sp = Math.hypot(b.vx, b.vy);
@@ -447,21 +443,13 @@ function update() {
   }
 }
 
-function drawRingWithCut(cx, cy, r, cutAngle, cutSpan, width, ringColor, cutColor) {
+function drawCleanCutRing(cx, cy, r, cutAngle, cutSpan, width, ringColor) {
   ctx.save();
   ctx.strokeStyle = ringColor;
   ctx.lineWidth = width;
   ctx.beginPath();
   ctx.arc(cx, cy, r, cutAngle + cutSpan, cutAngle + Math.PI * 2 - cutSpan);
   ctx.stroke();
-
-  ctx.strokeStyle = cutColor;
-  ctx.lineWidth = width + 1;
-  ctx.setLineDash([4, 4]);
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, cutAngle - cutSpan, cutAngle + cutSpan);
-  ctx.stroke();
-  ctx.setLineDash([]);
   ctx.restore();
 }
 
@@ -483,11 +471,11 @@ function draw() {
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffd700';
   ctx.font = 'bold 15px Arial';
-  ctx.fillText('3 CIRCLES FLAG BATTLE • BUILD #13', cx + 38, 34);
+  ctx.fillText('WHICH COUNTRY WILL WIN? • BUILD #14', cx + 38, 34);
 
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 13px Arial';
-  ctx.fillText(`FLAGS LEFT: ${aliveCount} / 105`, cx + 38, 55);
+  ctx.fillText(`COUNTRIES LEFT: ${aliveCount} / 105`, cx + 38, 55);
 
   feed.forEach((f, idx) => {
     ctx.fillStyle = f.color;
@@ -495,11 +483,11 @@ function draw() {
     ctx.fillText(f.text, cx + 25, 76 + idx * 16);
   });
 
-  drawRingWithCut(cx, cy, r1, cut1, cutSpan1, 3.2, '#00e5ff', '#38bdf8');
-  drawRingWithCut(cx, cy, r2, cut2, cutSpan2, 3.2, '#f59e0b', '#fbbf24');
-  drawRingWithCut(cx, cy, r3, cut3, cutSpan3, 4.0, '#38bdf8', '#ff5252');
+  // Clean ring cuts without dashed markers
+  drawCleanCutRing(cx, cy, r1, cut1, cutSpan1, 3.2, '#00e5ff');
+  drawCleanCutRing(cx, cy, r2, cut2, cutSpan2, 3.2, '#f59e0b');
+  drawCleanCutRing(cx, cy, r3, cut3, cutSpan3, 4.0, '#38bdf8');
 
-  // Pure flags only — no text on any ball
   balls.forEach(b => {
     if (!b.alive) return;
     drawPureFlagBall(b.code, b.x, b.y, b.r);
@@ -524,7 +512,7 @@ function draw() {
 
     ctx.fillStyle = '#ffd700';
     ctx.font = 'bold 16px Arial';
-    ctx.fillText('🏆 LAST FLAG STANDING!', cx, boxY + 34);
+    ctx.fillText('🏆 LAST COUNTRY STANDING!', cx, boxY + 34);
 
     ctx.fillStyle = '#00ff88';
     ctx.font = 'bold 24px Arial';
