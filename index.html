@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>3 Circles Physical Cut Battle (BUILD #12)</title>
+<title>3 Circles Country Flag Battle (BUILD #13)</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body {
@@ -96,7 +96,6 @@ let winner = null;
 let startTime = Date.now();
 const MATCH_DURATION = 45000;
 
-// 3 Concentric Rings: Circle 1 (inner) -> Circle 2 (middle) -> Circle 3 (outer)
 let cut1 = 0.3;
 let cut2 = 2.4;
 let cut3 = 4.5;
@@ -108,9 +107,9 @@ function getThreeCircles() {
   const cx = canvas.width / 2;
   const cy = canvas.height * 0.56;
   const maxR = Math.min(canvas.width * 0.44, canvas.height * 0.28);
-  const r1 = maxR * 0.46; // Inner circle
-  const r2 = maxR * 0.73; // Middle circle
-  const r3 = maxR * 1.00; // Outer circle
+  const r1 = maxR * 0.46;
+  const r2 = maxR * 0.73;
+  const r3 = maxR * 1.00;
   return { cx, cy, r1, r2, r3 };
 }
 
@@ -126,7 +125,6 @@ function initGame() {
 
   const { cx, cy, r1 } = getThreeCircles();
 
-  // Start all 105 balls inside Circle #1
   COUNTRIES_105.forEach((c, i) => {
     const a = (Math.PI * 2 / 105) * i + Math.random() * 0.25;
     const dist = Math.random() * (r1 * 0.55);
@@ -137,8 +135,8 @@ function initGame() {
       y: cy + Math.sin(a) * dist,
       vx: Math.cos(a + 1.1) * speed,
       vy: Math.sin(a + 1.1) * speed,
-      r: c.isWinner ? 10.5 : 8,
-      ring: 1, // 1 -> 2 -> 3 -> OUT
+      r: c.isWinner ? 10.5 : 8.2,
+      ring: 1,
       alive: true,
       exitTrigger: c.isWinner ? 999 : (0.04 + (i / 105) * 0.90)
     });
@@ -164,37 +162,132 @@ function spawnBurst(x, y, color = '#ff5252') {
   }
 }
 
-function drawFlagBall(code, x, y, r) {
+// Render ONLY Country Flag inside Ball (NO text or labels on ball)
+function drawPureFlagBall(code, x, y, r) {
   ctx.save();
   ctx.beginPath();
   ctx.arc(x, y, r, 0, Math.PI * 2);
   ctx.clip();
 
+  const left = x - r;
+  const top = y - r;
+  const size = r * 2;
+
   if (code === 'PK') {
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(x - r, y - r, r * 0.55, r * 2);
+    ctx.fillRect(left, top, size * 0.28, size);
     ctx.fillStyle = '#01411c';
-    ctx.fillRect(x - r * 0.45, y - r, r * 1.45, r * 2);
+    ctx.fillRect(left + size * 0.28, top, size * 0.72, size);
     ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.arc(x + r * 0.30, y, r * 0.48, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + r * 0.26, y, r * 0.45, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#01411c';
-    ctx.beginPath(); ctx.arc(x + r * 0.44, y - r * 0.1, r * 0.40, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x + r * 0.39, y - r * 0.10, r * 0.37, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(x + r * 0.48, y - r * 0.22, r * 0.13, 0, Math.PI * 2); ctx.fill();
+  } else if (code === 'TR') {
+    ctx.fillStyle = '#e30a17';
+    ctx.fillRect(left, top, size, size);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(x - r * 0.12, y, r * 0.44, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e30a17';
+    ctx.beginPath(); ctx.arc(x - r * 0.02, y, r * 0.35, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(x + r * 0.28, y, r * 0.14, 0, Math.PI * 2); ctx.fill();
+  } else if (code === 'SA' || code === 'QA') {
+    ctx.fillStyle = code === 'SA' ? '#165b33' : '#8d1b3d';
+    ctx.fillRect(left, top, size, size);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(left, y + r * 0.25, size, r * 0.14);
+  } else if (code === 'AE') {
+    ctx.fillStyle = '#00732f'; ctx.fillRect(left, top, size, size / 3);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(left, top + size / 3, size, size / 3);
+    ctx.fillStyle = '#000000'; ctx.fillRect(left, top + (size / 3) * 2, size, size / 3);
+    ctx.fillStyle = '#ff0000'; ctx.fillRect(left, top, size * 0.28, size);
+  } else if (code === 'ID' || code === 'MC') {
+    ctx.fillStyle = '#ce1126'; ctx.fillRect(left, top, size, size / 2);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(left, y, size, size / 2);
+  } else if (code === 'MY') {
+    for (let s = 0; s < 6; s++) {
+      ctx.fillStyle = s % 2 === 0 ? '#dc2626' : '#ffffff';
+      ctx.fillRect(left, top + (size / 6) * s, size, size / 6);
+    }
+    ctx.fillStyle = '#1e3a8a'; ctx.fillRect(left, top, size * 0.5, size * 0.55);
+    ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(left + size * 0.26, top + size * 0.28, r * 0.22, 0, Math.PI * 2); ctx.fill();
+  } else if (code === 'EG') {
+    ctx.fillStyle = '#ce1126'; ctx.fillRect(left, top, size, size / 3);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(left, top + size / 3, size, size / 3);
+    ctx.fillStyle = '#000000'; ctx.fillRect(left, top + (size / 3) * 2, size, size / 3);
+    ctx.fillStyle = '#eab308'; ctx.beginPath(); ctx.arc(x, y, r * 0.22, 0, Math.PI * 2); ctx.fill();
+  } else if (code === 'JP' || code === 'BD') {
+    ctx.fillStyle = code === 'JP' ? '#ffffff' : '#006a4e';
+    ctx.fillRect(left, top, size, size);
+    ctx.fillStyle = code === 'JP' ? '#bc002d' : '#f42a41';
+    ctx.beginPath(); ctx.arc(x, y, r * 0.42, 0, Math.PI * 2); ctx.fill();
+  } else if (code === 'CN' || code === 'VN') {
+    ctx.fillStyle = '#da251d'; ctx.fillRect(left, top, size, size);
+    ctx.fillStyle = '#ffde00';
+    ctx.beginPath(); ctx.arc(x - r * 0.25, y - r * 0.15, r * 0.28, 0, Math.PI * 2); ctx.fill();
+  } else if (code === 'IN') {
+    ctx.fillStyle = '#ff9933'; ctx.fillRect(left, top, size, size / 3);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(left, top + size / 3, size, size / 3);
+    ctx.fillStyle = '#138808'; ctx.fillRect(left, top + (size / 3) * 2, size, size / 3);
+    ctx.strokeStyle = '#000080'; ctx.lineWidth = 1.2;
+    ctx.beginPath(); ctx.arc(x, y, r * 0.22, 0, Math.PI * 2); ctx.stroke();
+  } else if (code === 'FR' || code === 'IT' || code === 'IE') {
+    const cLeft = code === 'FR' ? '#0055a4' : (code === 'IT' ? '#009246' : '#169b62');
+    const cRight = code === 'FR' ? '#ef4135' : (code === 'IT' ? '#ce2b37' : '#ff883e');
+    ctx.fillStyle = cLeft; ctx.fillRect(left, top, size / 3, size);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(left + size / 3, top, size / 3, size);
+    ctx.fillStyle = cRight; ctx.fillRect(left + (size / 3) * 2, top, size / 3, size);
+  } else if (code === 'DE' || code === 'RU') {
+    const cTop = code === 'DE' ? '#000000' : '#ffffff';
+    const cMid = code === 'DE' ? '#dd0000' : '#0039a6';
+    const cBot = code === 'DE' ? '#ffce00' : '#d52b1e';
+    ctx.fillStyle = cTop; ctx.fillRect(left, top, size, size / 3);
+    ctx.fillStyle = cMid; ctx.fillRect(left, top + size / 3, size, size / 3);
+    ctx.fillStyle = cBot; ctx.fillRect(left, top + (size / 3) * 2, size, size / 3);
+  } else if (code === 'US') {
+    for (let s = 0; s < 5; s++) {
+      ctx.fillStyle = s % 2 === 0 ? '#b22234' : '#ffffff';
+      ctx.fillRect(left, top + (size / 5) * s, size, size / 5);
+    }
+    ctx.fillStyle = '#3c3b6e'; ctx.fillRect(left, top, size * 0.48, size * 0.55);
+  } else if (code === 'GB') {
+    ctx.fillStyle = '#012169'; ctx.fillRect(left, top, size, size);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(x - r * 0.25, top, size * 0.25, size);
+    ctx.fillRect(left, y - r * 0.25, size, size * 0.25);
+    ctx.fillStyle = '#c8102e';
+    ctx.fillRect(x - r * 0.14, top, size * 0.14, size);
+    ctx.fillRect(left, y - r * 0.14, size, size * 0.14);
+  } else if (code === 'BR') {
+    ctx.fillStyle = '#009c3b'; ctx.fillRect(left, top, size, size);
+    ctx.fillStyle = '#ffdf00';
+    ctx.beginPath();
+    ctx.moveTo(x, top + size * 0.18);
+    ctx.lineTo(left + size * 0.85, y);
+    ctx.lineTo(x, top + size * 0.82);
+    ctx.lineTo(left + size * 0.15, y);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#002776'; ctx.beginPath(); ctx.arc(x, y, r * 0.26, 0, Math.PI * 2); ctx.fill();
   } else {
+    // Distinct multi-band flag look for remaining countries
     let hash = 0;
     for (let i = 0; i < code.length; i++) hash = code.charCodeAt(i) + ((hash << 5) - hash);
     const h1 = Math.abs(hash) % 360;
-    const h2 = (h1 + 140) % 360;
-    ctx.fillStyle = `hsl(${h1}, 78%, 48%)`;
-    ctx.fillRect(x - r, y - r, r * 2, r * 2);
-    ctx.fillStyle = `hsl(${h2}, 82%, 54%)`;
-    ctx.fillRect(x - r, y, r * 2, r);
+    const h2 = (h1 + 120) % 360;
+    const h3 = (h1 + 240) % 360;
+    ctx.fillStyle = `hsl(${h1}, 78%, 48%)`; ctx.fillRect(left, top, size, size / 3);
+    ctx.fillStyle = `hsl(${h2}, 82%, 54%)`; ctx.fillRect(left, top + size / 3, size, size / 3);
+    ctx.fillStyle = `hsl(${h3}, 76%, 45%)`; ctx.fillRect(left, top + (size / 3) * 2, size, size / 3);
   }
 
+  // Glassy marble reflection
   const grad = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
-  grad.addColorStop(0, 'rgba(255,255,255,0.65)');
-  grad.addColorStop(1, 'rgba(0,0,0,0.45)');
+  grad.addColorStop(0, 'rgba(255,255,255,0.55)');
+  grad.addColorStop(1, 'rgba(0,0,0,0.42)');
   ctx.fillStyle = grad;
-  ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  ctx.fillRect(left, top, size, size);
 
   ctx.restore();
 
@@ -224,7 +317,6 @@ function update() {
   const elapsed = Date.now() - startTime;
   const progress = Math.min(elapsed / MATCH_DURATION, 1);
 
-  // Rotate the 3 cuts at distinct speeds
   cut1 += 0.025;
   cut2 -= 0.020;
   cut3 += 0.017;
@@ -233,11 +325,9 @@ function update() {
   const aliveBalls = balls.filter(b => b.alive);
 
   aliveBalls.forEach(b => {
-    // Gravity + lively physics
     b.vy += 0.14;
     b.vx += (Math.random() - 0.5) * 0.25;
 
-    // Balls scheduled to progress/exit steer naturally toward their current ring's cut
     if (!b.isWinner && progress >= b.exitTrigger) {
       const targetCut = b.ring === 1 ? cut1 : (b.ring === 2 ? cut2 : cut3);
       const targetR = b.ring === 1 ? r1 : (b.ring === 2 ? r2 : r3);
@@ -249,7 +339,6 @@ function update() {
       b.vx += (toCutX / dCut) * 0.28;
       b.vy += (toCutY / dCut) * 0.28;
     } else if (b.isWinner) {
-      // Pakistan subtly pulls toward center for maximum survival
       const toCenterX = cx - b.x;
       const toCenterY = cy - b.y;
       const dCen = Math.hypot(toCenterX, toCenterY) || 1;
@@ -257,7 +346,6 @@ function update() {
       b.vy += (toCenterY / dCen) * 0.08;
     }
 
-    // Speed clamp
     const sp = Math.hypot(b.vx, b.vy);
     const minSp = 3.6;
     const maxSp = 6.8;
@@ -280,11 +368,8 @@ function update() {
     const ang = Math.atan2(dy, dx);
 
     if (b.ring === 1) {
-      // Check collision with Circle #1 wall or passage through Circle #1 cut
       if (dist + b.r >= r1) {
-        const atCut1 = angleDiff(ang, cut1) < cutSpan1;
-        if (!b.isWinner && progress >= b.exitTrigger && atCut1) {
-          // Physically exits Circle #1 cut into Circle #2
+        if (!b.isWinner && progress >= b.exitTrigger && angleDiff(ang, cut1) < cutSpan1) {
           b.ring = 2;
           b.x = cx + nx * (r1 + b.r + 2);
           b.y = cy + ny * (r1 + b.r + 2);
@@ -295,11 +380,8 @@ function update() {
         }
       }
     } else if (b.ring === 2) {
-      // Keep inside Circle #2 unless exiting through Circle #2 cut
       if (dist + b.r >= r2) {
-        const atCut2 = angleDiff(ang, cut2) < cutSpan2;
-        if (!b.isWinner && progress >= b.exitTrigger && atCut2) {
-          // Physically exits Circle #2 cut into Circle #3
+        if (!b.isWinner && progress >= b.exitTrigger && angleDiff(ang, cut2) < cutSpan2) {
           b.ring = 3;
           b.x = cx + nx * (r2 + b.r + 2);
           b.y = cy + ny * (r2 + b.r + 2);
@@ -310,14 +392,11 @@ function update() {
         }
       }
     } else if (b.ring === 3) {
-      // Keep inside Circle #3 unless exiting through Circle #3 cut -> OUT OF GAME
       if (dist + b.r >= r3) {
-        const atCut3 = angleDiff(ang, cut3) < cutSpan3;
-        if (!b.isWinner && progress >= b.exitTrigger && atCut3) {
-          // Physically exits Circle #3 cut -> ELIMINATED!
+        if (!b.isWinner && progress >= b.exitTrigger && angleDiff(ang, cut3) < cutSpan3) {
           b.alive = false;
           spawnBurst(b.x, b.y, '#ff5252');
-          addFeed(`❌ ${b.code} (${b.name}) OUT AT CIRCLE 3 CUT!`);
+          addFeed(`❌ ${b.name} OUT!`);
           return;
         } else {
           bounceOffCircleWall(b, cx, cy, r3, nx, ny);
@@ -326,7 +405,6 @@ function update() {
     }
   });
 
-  // Ball-to-ball collision physics within same ring
   for (let i = 0; i < aliveBalls.length; i++) {
     for (let j = i + 1; j < aliveBalls.length; j++) {
       const a = aliveBalls[i];
@@ -377,7 +455,6 @@ function drawRingWithCut(cx, cy, r, cutAngle, cutSpan, width, ringColor, cutColo
   ctx.arc(cx, cy, r, cutAngle + cutSpan, cutAngle + Math.PI * 2 - cutSpan);
   ctx.stroke();
 
-  // Subtle marker on the cut opening so the gap is clearly visible
   ctx.strokeStyle = cutColor;
   ctx.lineWidth = width + 1;
   ctx.setLineDash([4, 4]);
@@ -403,11 +480,10 @@ function draw() {
   const { cx, cy, r1, r2, r3 } = getThreeCircles();
   const aliveCount = balls.filter(b => b.alive).length;
 
-  // Top Header (Shifted right so Top-Left has space for Dog Commentator)
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffd700';
   ctx.font = 'bold 15px Arial';
-  ctx.fillText('3 CIRCLES CUT BATTLE • BUILD #12', cx + 38, 34);
+  ctx.fillText('3 CIRCLES FLAG BATTLE • BUILD #13', cx + 38, 34);
 
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 13px Arial';
@@ -419,20 +495,14 @@ function draw() {
     ctx.fillText(f.text, cx + 25, 76 + idx * 16);
   });
 
-  // Draw 3 Concentric Circles with Cuts
   drawRingWithCut(cx, cy, r1, cut1, cutSpan1, 3.2, '#00e5ff', '#38bdf8');
   drawRingWithCut(cx, cy, r2, cut2, cutSpan2, 3.2, '#f59e0b', '#fbbf24');
   drawRingWithCut(cx, cy, r3, cut3, cutSpan3, 4.0, '#38bdf8', '#ff5252');
 
+  // Pure flags only — no text on any ball
   balls.forEach(b => {
     if (!b.alive) return;
-    drawFlagBall(b.code, b.x, b.y, b.r);
-    if (b.isWinner || aliveCount <= 8) {
-      ctx.fillStyle = b.isWinner ? '#00ff88' : '#ffffff';
-      ctx.font = 'bold 10px Arial';
-      ctx.textAlign = 'center';
-      ctx.fillText(b.code, b.x, b.y - b.r - 4);
-    }
+    drawPureFlagBall(b.code, b.x, b.y, b.r);
   });
 
   particles.forEach(p => {
