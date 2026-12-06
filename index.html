@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>6 Nations vs Alien Armada - Arcade Battle</title>
+<title>JF-17 Thunder & Allies vs Alien Fleet</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
   body {
@@ -13,11 +13,11 @@
     align-items: center;
     height: 100vh;
     overflow: hidden;
-    font-family: 'Segoe UI', Arial, sans-serif;
+    font-family: 'Segoe UI', Roboto, Arial, sans-serif;
   }
   canvas {
     display: block;
-    box-shadow: 0 0 30px rgba(0, 0, 0, 0.8);
+    box-shadow: 0 0 35px rgba(0, 0, 0, 0.9);
   }
 </style>
 </head>
@@ -41,7 +41,7 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
-// Game Variables
+// Game State
 let bgScroll = 0;
 let allies = [];
 let aliens = [];
@@ -50,25 +50,49 @@ let enemyBullets = [];
 let explosions = [];
 let killFeed = [];
 let startTime = Date.now();
-const MATCH_DURATION = 40000; // ~40 seconds dramatic arcade battle
+const MATCH_DURATION = 42000; // ~42 seconds dramatic battle
 let victory = false;
 
-// 6 Allied Fighter Jets (Pakistan survives last)
+// 6 Famous Country Fighter Jets (2 rows x 3 columns so each jet is LARGE & clear)
 const ALLIED_SQUAD = [
-  { id: 'CN', name: 'CHINA', flag: '🇨🇳', bodyColor: '#c0392b', wingColor: '#f1c40f', bulletColor: '#ff7675', isWinner: false, elimAt: 0.22 },
-  { id: 'RU', name: 'RUSSIA', flag: '🇷🇺', bodyColor: '#546e7a', wingColor: '#42a5f5', bulletColor: '#74b9ff', isWinner: false, elimAt: 0.38 },
-  { id: 'PK', name: 'PAKISTAN', flag: '🇵🇰', bodyColor: '#1e8449', wingColor: '#ffffff', bulletColor: '#00ff88', isWinner: true, elimAt: 99 },
-  { id: 'US', name: 'USA', flag: '🇺🇸', bodyColor: '#2c3e50', wingColor: '#e74c3c', bulletColor: '#ff9f43', isWinner: false, elimAt: 0.68 },
-  { id: 'IN', name: 'INDIA', flag: '🇮🇳', bodyColor: '#d35400', wingColor: '#27ae60', bulletColor: '#ffeaa7', isWinner: false, elimAt: 0.54 },
-  { id: 'TR', name: 'TURKEY', flag: '🇹🇷', bodyColor: '#922b21', wingColor: '#ffffff', bulletColor: '#ff6b81', isWinner: false, elimAt: 0.14 }
+  {
+    id: 'RU', country: 'RUSSIA', jetName: 'SU-57',
+    bodyColor: '#455a64', trimColor: '#29b6f6', bulletColor: '#4fc3f7',
+    row: 0, col: 0, isWinner: false, elimAt: 0.34
+  },
+  {
+    id: 'PK', country: 'PAKISTAN', jetName: 'JF-17 THUNDER',
+    bodyColor: '#1b5e20', trimColor: '#00e676', bulletColor: '#00ff88',
+    row: 0, col: 1, isWinner: true, elimAt: 99
+  },
+  {
+    id: 'US', country: 'USA', jetName: 'F-22 RAPTOR',
+    bodyColor: '#37474f', trimColor: '#ef5350', bulletColor: '#ff7043',
+    row: 0, col: 2, isWinner: false, elimAt: 0.68
+  },
+  {
+    id: 'CN', country: 'CHINA', jetName: 'J-20',
+    bodyColor: '#8e2424', trimColor: '#ffd54f', bulletColor: '#ffca28',
+    row: 1, col: 0, isWinner: false, elimAt: 0.20
+  },
+  {
+    id: 'IN', country: 'INDIA', jetName: 'RAFALE',
+    bodyColor: '#bf360c', trimColor: '#66bb6a', bulletColor: '#ffb74d',
+    row: 1, col: 1, isWinner: false, elimAt: 0.52
+  },
+  {
+    id: 'TR', country: 'TURKEY', jetName: 'KAAN',
+    bodyColor: '#7f1d1d', trimColor: '#ffffff', bulletColor: '#ff5252',
+    row: 1, col: 2, isWinner: false, elimAt: 0.12
+  }
 ];
 
-// Terrain props for scrolling military ground
-const terrainProps = Array.from({ length: 28 }, (_, i) => ({
-  x: (i % 2 === 0) ? Math.random() * 0.22 : 0.78 + Math.random() * 0.2,
+// Scrolling Military Terrain Props
+const terrainProps = Array.from({ length: 26 }, (_, i) => ({
+  x: (i % 2 === 0) ? Math.random() * 0.2 : 0.8 + Math.random() * 0.18,
   y: Math.random(),
   type: i % 3 === 0 ? 'bunker' : (i % 2 === 0 ? 'tree' : 'rock'),
-  size: 14 + Math.random() * 14
+  size: 16 + Math.random() * 14
 }));
 
 function initGame() {
@@ -81,24 +105,28 @@ function initGame() {
   victory = false;
   startTime = Date.now();
 
-  // Position 6 Allied Jets across bottom formation
-  const spacing = canvas.width / (ALLIED_SQUAD.length + 1);
+  // Position 6 Large Fighter Jets in a 2x3 V-Echelon Formation
+  const colPositions = [canvas.width * 0.20, canvas.width * 0.50, canvas.width * 0.80];
+  const rowPositions = [canvas.height - 175, canvas.height - 82];
+
   ALLIED_SQUAD.forEach((sq, idx) => {
+    const bx = colPositions[sq.col];
+    const by = rowPositions[sq.row];
     allies.push({
       ...sq,
-      baseX: spacing * (idx + 1),
-      x: spacing * (idx + 1),
-      y: canvas.height - (sq.isWinner ? 115 : 95),
+      baseX: bx,
+      baseY: by,
+      x: bx,
+      y: by,
       alive: true,
-      phase: idx * 1.1,
-      fireTimer: idx * 3
+      phase: idx * 1.15,
+      fireTimer: idx * 2
     });
   });
 
-  // Heart/V-Shaped Alien Armada Formation
-  const heartPattern = [
+  // Large Alien Armada Formation at Top
+  const pattern = [
     [0,1,1,0,1,1,0],
-    [1,1,1,1,1,1,1],
     [1,1,1,1,1,1,1],
     [1,1,1,1,1,1,1],
     [0,1,1,1,1,1,0],
@@ -106,13 +134,13 @@ function initGame() {
   ];
 
   const cols = 7;
-  const startX = canvas.width * 0.14;
-  const colGap = (canvas.width * 0.72) / (cols - 1);
-  const startY = 125;
-  const rowGap = 38;
+  const startX = canvas.width * 0.13;
+  const colGap = (canvas.width * 0.74) / (cols - 1);
+  const startY = 128;
+  const rowGap = 44;
 
   let alienIndex = 0;
-  heartPattern.forEach((row, r) => {
+  pattern.forEach((row, r) => {
     row.forEach((cell, c) => {
       if (cell === 1) {
         const tier = r % 3;
@@ -122,7 +150,7 @@ function initGame() {
           x: startX + c * colGap,
           y: startY + r * rowGap,
           tier,
-          hp: tier === 2 ? 90 : (tier === 1 ? 65 : 45),
+          hp: tier === 2 ? 110 : (tier === 1 ? 80 : 55),
           alive: true,
           hitFlash: 0
         });
@@ -136,21 +164,86 @@ function addFeed(text, color = '#fff') {
   if (killFeed.length > 2) killFeed.pop();
 }
 
-function spawnExplosion(x, y, scale = 1) {
-  for (let i = 0; i < 22 * scale; i++) {
+function spawnExplosion(x, y, scale = 1.2) {
+  for (let i = 0; i < 28 * scale; i++) {
     const a = Math.random() * Math.PI * 2;
-    const sp = (Math.random() * 4 + 1) * scale;
-    const colors = ['#ffeb3b', '#ff9800', '#ff3d00', '#ffffff'];
+    const sp = (Math.random() * 4.5 + 1.2) * scale;
+    const colors = ['#fff59d', '#ffca28', '#ff7043', '#ff1744', '#ffffff'];
     explosions.push({
       x, y,
       vx: Math.cos(a) * sp,
       vy: Math.sin(a) * sp,
       life: 1,
-      decay: 0.03 + Math.random() * 0.025,
-      size: (3 + Math.random() * 6) * scale,
+      decay: 0.028 + Math.random() * 0.02,
+      size: (4 + Math.random() * 7) * scale,
       color: colors[Math.floor(Math.random() * colors.length)]
     });
   }
+}
+
+// Draw Crisp Country Flags Directly on Canvas (No broken emojis!)
+function drawCountryFlag(id, x, y, w, h) {
+  ctx.save();
+  ctx.translate(x - w / 2, y - h / 2);
+
+  if (id === 'PK') {
+    // Pakistan Flag: White hoist + Green field + Crescent & Star
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, w * 0.28, h);
+    ctx.fillStyle = '#01411c';
+    ctx.fillRect(w * 0.28, 0, w * 0.72, h);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(w * 0.64, h * 0.5, h * 0.30, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#01411c';
+    ctx.beginPath();
+    ctx.arc(w * 0.70, h * 0.44, h * 0.25, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(w * 0.75, h * 0.38, h * 0.08, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (id === 'RU') {
+    // Russia: White, Blue, Red
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h / 3);
+    ctx.fillStyle = '#0039a6'; ctx.fillRect(0, h / 3, w, h / 3);
+    ctx.fillStyle = '#d52b1e'; ctx.fillRect(0, (h / 3) * 2, w, h / 3);
+  } else if (id === 'US') {
+    // USA: Red/White stripes + Blue canton
+    for (let s = 0; s < 5; s++) {
+      ctx.fillStyle = s % 2 === 0 ? '#b22234' : '#ffffff';
+      ctx.fillRect(0, (h / 5) * s, w, h / 5);
+    }
+    ctx.fillStyle = '#3c3b6e';
+    ctx.fillRect(0, 0, w * 0.45, h * 0.55);
+  } else if (id === 'IN') {
+    // India: Saffron, White, Green + Blue Wheel
+    ctx.fillStyle = '#ff9933'; ctx.fillRect(0, 0, w, h / 3);
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, h / 3, w, h / 3);
+    ctx.fillStyle = '#138808'; ctx.fillRect(0, (h / 3) * 2, w, h / 3);
+    ctx.strokeStyle = '#000080'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.arc(w / 2, h / 2, h * 0.14, 0, Math.PI * 2); ctx.stroke();
+  } else if (id === 'CN') {
+    // China: Red + Yellow Star
+    ctx.fillStyle = '#de2910'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#ffde00';
+    ctx.beginPath(); ctx.arc(w * 0.28, h * 0.35, h * 0.18, 0, Math.PI * 2); ctx.fill();
+  } else if (id === 'TR') {
+    // Turkey: Red + White Crescent & Star
+    ctx.fillStyle = '#e30a17'; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(w * 0.42, h * 0.5, h * 0.28, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e30a17';
+    ctx.beginPath(); ctx.arc(w * 0.48, h * 0.5, h * 0.22, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(w * 0.64, h * 0.5, h * 0.09, 0, Math.PI * 2); ctx.fill();
+  }
+
+  ctx.strokeStyle = '#000000';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(0, 0, w, h);
+  ctx.restore();
 }
 
 function drawBackground() {
@@ -158,12 +251,12 @@ function drawBackground() {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   ctx.fillStyle = '#253119';
-  ctx.fillRect(0, 0, canvas.width * 0.18, canvas.height);
-  ctx.fillRect(canvas.width * 0.82, 0, canvas.width * 0.18, canvas.height);
+  ctx.fillRect(0, 0, canvas.width * 0.16, canvas.height);
+  ctx.fillRect(canvas.width * 0.84, 0, canvas.width * 0.16, canvas.height);
 
   const track1 = canvas.width * 0.42;
   const track2 = canvas.width * 0.58;
-  bgScroll = (bgScroll + 2.8) % 24;
+  bgScroll = (bgScroll + 3.0) % 24;
 
   [track1, track2].forEach(tx => {
     ctx.fillStyle = '#2b241d';
@@ -176,7 +269,7 @@ function drawBackground() {
   });
 
   terrainProps.forEach(p => {
-    p.y += 0.0042;
+    p.y += 0.0045;
     if (p.y > 1.05) p.y = -0.05;
     const px = p.x * canvas.width;
     const py = p.y * canvas.height;
@@ -204,95 +297,161 @@ function drawBackground() {
   });
 }
 
-function drawAlliedJet(jet) {
+// High-Detail Large Fighter Jet Renderer
+function drawProFighterJet(jet) {
   ctx.save();
   ctx.translate(jet.x, jet.y);
 
-  const scale = jet.isWinner ? 1.25 : 0.95;
+  const scale = jet.isWinner ? 1.38 : 1.15;
   ctx.scale(scale, scale);
 
-  ctx.fillStyle = '#00e5ff';
+  // Drop Shadow for 3D Depth
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
   ctx.beginPath();
-  ctx.moveTo(-6, 18); ctx.lineTo(-3, 28 + Math.random() * 8); ctx.lineTo(0, 18);
-  ctx.moveTo(0, 18); ctx.lineTo(3, 28 + Math.random() * 8); ctx.lineTo(6, 18);
+  ctx.ellipse(6, 12, 22, 26, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = jet.bodyColor;
-  ctx.strokeStyle = '#111';
-  ctx.lineWidth = 1.5;
+  // Twin Glowing Blue Afterburner Flames
+  const flameLen = 34 + Math.random() * 10;
+  ctx.fillStyle = '#00e5ff';
   ctx.beginPath();
-  ctx.moveTo(0, -24);
-  ctx.lineTo(6, -8);
-  ctx.lineTo(24, 6);
-  ctx.lineTo(22, 12);
-  ctx.lineTo(7, 10);
-  ctx.lineTo(11, 20);
-  ctx.lineTo(0, 17);
-  ctx.lineTo(-11, 20);
-  ctx.lineTo(-7, 10);
-  ctx.lineTo(-22, 12);
-  ctx.lineTo(-24, 6);
-  ctx.lineTo(-6, -8);
+  ctx.moveTo(-7, 22); ctx.lineTo(-4, flameLen); ctx.lineTo(-1, 22);
+  ctx.moveTo(1, 22); ctx.lineTo(4, flameLen); ctx.lineTo(7, 22);
+  ctx.fill();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.moveTo(-6, 22); ctx.lineTo(-4, flameLen - 6); ctx.lineTo(-2, 22);
+  ctx.moveTo(2, 22); ctx.lineTo(4, flameLen - 6); ctx.lineTo(6, 22);
+  ctx.fill();
+
+  // Wingtip Missiles
+  ctx.fillStyle = '#eceff1';
+  ctx.fillRect(-29, 2, 2.5, 14);
+  ctx.fillRect(26.5, 2, 2.5, 14);
+  ctx.fillStyle = '#ff1744';
+  ctx.fillRect(-29, 0, 2.5, 3);
+  ctx.fillRect(26.5, 0, 2.5, 3);
+
+  // Main Swept Delta Wings & Fuselage
+  ctx.fillStyle = jet.bodyColor;
+  ctx.strokeStyle = '#0d1117';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(0, -32);       // Sharp Radome Nose
+  ctx.lineTo(4, -20);
+  ctx.lineTo(8, -10);
+  ctx.lineTo(28, 8);        // Right Wingtip
+  ctx.lineTo(26, 15);
+  ctx.lineTo(9, 13);
+  ctx.lineTo(14, 24);       // Right Tailplane
+  ctx.lineTo(6, 22);
+  ctx.lineTo(0, 19);
+  ctx.lineTo(-6, 22);
+  ctx.lineTo(-14, 24);      // Left Tailplane
+  ctx.lineTo(-9, 13);
+  ctx.lineTo(-26, 15);
+  ctx.lineTo(-28, 8);       // Left Wingtip
+  ctx.lineTo(-8, -10);
+  ctx.lineTo(-4, -20);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = jet.wingColor;
-  ctx.fillRect(-18, 6, 6, 4);
-  ctx.fillRect(12, 6, 6, 4);
-
-  ctx.fillStyle = '#81ecec';
+  // Metallic Spine Highlight
+  ctx.fillStyle = 'rgba(255,255,255,0.16)';
   ctx.beginPath();
-  ctx.ellipse(0, -6, 3.5, 8, 0, 0, Math.PI * 2);
+  ctx.moveTo(0, -30);
+  ctx.lineTo(4, 18);
+  ctx.lineTo(-4, 18);
+  ctx.closePath();
+  ctx.fill();
+
+  // Wing Accent Stripes
+  ctx.fillStyle = jet.trimColor;
+  ctx.fillRect(-23, 9, 9, 3.5);
+  ctx.fillRect(14, 9, 9, 3.5);
+
+  // Tinted Glass Canopy
+  ctx.fillStyle = '#00bcd4';
+  ctx.strokeStyle = '#263238';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.ellipse(0, -10, 3.8, 9.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(255,255,255,0.65)';
+  ctx.beginPath();
+  ctx.ellipse(-1.2, -12, 1.2, 4.5, 0, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.restore();
 
-  ctx.font = 'bold 12px Arial';
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#ffffff';
-  ctx.strokeStyle = '#000';
-  ctx.lineWidth = 3;
-  ctx.strokeText(`${jet.flag} ${jet.id}`, jet.x, jet.y + 34);
-  ctx.fillText(`${jet.flag} ${jet.id}`, jet.x, jet.y + 34);
+  // Pro Nameplate + Country Flag Badge directly below Jet
+  const labelY = jet.y + (jet.isWinner ? 48 : 42);
+  const badgeW = jet.isWinner ? 114 : 84;
+  const badgeH = 19;
+
+  ctx.fillStyle = jet.isWinner ? 'rgba(1, 50, 22, 0.92)' : 'rgba(10, 15, 22, 0.88)';
+  ctx.strokeStyle = jet.isWinner ? '#00ff88' : 'rgba(255,255,255,0.45)';
+  ctx.lineWidth = jet.isWinner ? 1.8 : 1;
+  ctx.beginPath();
+  ctx.roundRect(jet.x - badgeW / 2, labelY - 12, badgeW, badgeH, 5);
+  ctx.fill();
+  ctx.stroke();
+
+  // Draw Flag on Left Side of Badge
+  drawCountryFlag(jet.id, jet.x - badgeW / 2 + 12, labelY - 2.5, 16, 11);
+
+  // Draw Jet Model Name (e.g., JF-17 THUNDER, SU-57, F-22)
+  ctx.fillStyle = jet.isWinner ? '#00ff88' : '#ffffff';
+  ctx.font = jet.isWinner ? 'bold 10.5px Arial' : 'bold 10px Arial';
+  ctx.textAlign = 'left';
+  ctx.fillText(jet.jetName, jet.x - badgeW / 2 + 24, labelY + 1);
 }
 
+// Detailed Alien Interceptor Renderer
 function drawAlienShip(alien) {
   ctx.save();
   ctx.translate(alien.x, alien.y);
 
   const colors = [
-    { body: '#dfe6e9', trim: '#d63031' },
-    { body: '#f1c40f', trim: '#e67e22' },
-    { body: '#2ecc71', trim: '#00ff88' }
+    { body: '#eceff1', wing: '#b0bec5', core: '#ff1744' },
+    { body: '#ffd54f', wing: '#ffb300', core: '#ff3d00' },
+    { body: '#69f0ae', wing: '#00c853', core: '#00e5ff' }
   ];
-  const pal = alien.hitFlash > 0 ? { body: '#ffffff', trim: '#ff0000' } : colors[alien.tier];
+  const pal = alien.hitFlash > 0
+    ? { body: '#ffffff', wing: '#ffffff', core: '#ff0000' }
+    : colors[alien.tier];
   if (alien.hitFlash > 0) alien.hitFlash--;
 
   ctx.fillStyle = pal.body;
-  ctx.strokeStyle = '#1e272e';
-  ctx.lineWidth = 1.4;
+  ctx.strokeStyle = '#102027';
+  ctx.lineWidth = 1.6;
   ctx.beginPath();
-  ctx.moveTo(0, 16);
-  ctx.lineTo(5, 4);
-  ctx.lineTo(20, -4);
-  ctx.lineTo(18, -10);
-  ctx.lineTo(5, -6);
-  ctx.lineTo(8, -15);
-  ctx.lineTo(0, -12);
-  ctx.lineTo(-8, -15);
-  ctx.lineTo(-5, -6);
-  ctx.lineTo(-18, -10);
-  ctx.lineTo(-20, -4);
-  ctx.lineTo(-5, 4);
+  ctx.moveTo(0, 20);
+  ctx.lineTo(6, 6);
+  ctx.lineTo(24, -4);
+  ctx.lineTo(21, -12);
+  ctx.lineTo(7, -8);
+  ctx.lineTo(10, -18);
+  ctx.lineTo(0, -14);
+  ctx.lineTo(-10, -18);
+  ctx.lineTo(-7, -8);
+  ctx.lineTo(-21, -12);
+  ctx.lineTo(-24, -4);
+  ctx.lineTo(-6, 6);
   ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = pal.trim;
+  // Glowing Plasma Cores
+  ctx.fillStyle = pal.core;
   ctx.beginPath();
-  ctx.arc(-11, -3, 2.5, 0, Math.PI * 2);
-  ctx.arc(11, -3, 2.5, 0, Math.PI * 2);
+  ctx.arc(0, 2, 3.5, 0, Math.PI * 2);
+  ctx.arc(-13, -4, 2.5, 0, Math.PI * 2);
+  ctx.arc(13, -4, 2.5, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.restore();
@@ -302,76 +461,84 @@ function update() {
   const elapsed = Date.now() - startTime;
   const progress = Math.min(elapsed / MATCH_DURATION, 1);
 
-  const sway = Math.sin(elapsed * 0.0018) * 26;
+  const sway = Math.sin(elapsed * 0.0018) * 24;
   const aliveAliens = aliens.filter(a => a.alive);
 
   aliveAliens.forEach(alien => {
     alien.x = alien.baseX + sway;
 
-    if (Math.random() < 0.0065) {
+    if (Math.random() < 0.0075) {
       enemyBullets.push({
         x: alien.x,
-        y: alien.y + 14,
-        vx: (Math.random() - 0.5) * 1.2,
-        vy: 4.2
+        y: alien.y + 18,
+        vx: (Math.random() - 0.5) * 1.4,
+        vy: 4.5
       });
     }
   });
+
+  const aliveCount = allies.filter(a => a.alive).length;
 
   allies.forEach(jet => {
     if (!jet.alive) return;
 
     jet.phase += 0.045;
-    const aliveCount = allies.filter(a => a.alive).length;
-    const moveRange = (jet.isWinner && aliveCount === 1) ? canvas.width * 0.34 : 18;
-    const centerTarget = (jet.isWinner && aliveCount === 1) ? canvas.width / 2 : jet.baseX;
-    jet.x = centerTarget + Math.sin(jet.phase) * moveRange;
+    if (jet.isWinner && aliveCount === 1) {
+      // Final solo boss showdown movement for JF-17 Thunder
+      jet.x = (canvas.width / 2) + Math.sin(jet.phase) * (canvas.width * 0.34);
+      jet.y += ((canvas.height - 135) - jet.y) * 0.05;
+    } else {
+      jet.x = jet.baseX + Math.sin(jet.phase) * 14;
+    }
 
     jet.fireTimer++;
     const fireRate = (jet.isWinner && aliveCount === 1) ? 6 : 10;
     if (jet.fireTimer >= fireRate && aliveAliens.length > 0) {
       jet.fireTimer = 0;
       if (jet.isWinner) {
-        [-10, 0, 10].forEach(offset => {
+        [-12, 0, 12].forEach(offset => {
           playerBullets.push({
             x: jet.x + offset,
-            y: jet.y - 24,
-            vy: -11,
+            y: jet.y - 32,
+            vy: -12,
             color: jet.bulletColor,
-            power: aliveCount === 1 ? 24 : 12
+            power: aliveCount === 1 ? 26 : 12
           });
         });
       } else {
-        playerBullets.push({
-          x: jet.x,
-          y: jet.y - 20,
-          vy: -10,
-          color: jet.bulletColor,
-          power: 8
+        [-7, 7].forEach(offset => {
+          playerBullets.push({
+            x: jet.x + offset,
+            y: jet.y - 26,
+            vy: -11,
+            color: jet.bulletColor,
+            power: 6
+          });
         });
       }
     }
 
     if (!jet.isWinner && progress >= jet.elimAt) {
       jet.alive = false;
-      spawnExplosion(jet.x, jet.y, 1.5);
-      addFeed(`💥 ${jet.flag} ${jet.name} JET DOWN!`, '#ff7675');
+      spawnExplosion(jet.x, jet.y, 1.7);
+      addFeed(`💥 ${jet.country} (${jet.jetName}) SHOT DOWN!`, '#ff7675');
     }
   });
 
+  // Player Bullets Hit Aliens
   for (let i = playerBullets.length - 1; i >= 0; i--) {
     const b = playerBullets[i];
     b.y += b.vy;
 
     let hit = false;
     for (const alien of aliveAliens) {
-      if (Math.abs(b.x - alien.x) < 18 && Math.abs(b.y - alien.y) < 16) {
+      if (Math.abs(b.x - alien.x) < 22 && Math.abs(b.y - alien.y) < 18) {
         alien.hp -= b.power;
         alien.hitFlash = 2;
         hit = true;
         if (alien.hp <= 0) {
           alien.alive = false;
-          spawnExplosion(alien.x, alien.y, 1.1);
+          spawnExplosion(alien.x, alien.y, 1.25);
         }
         break;
       }
@@ -382,23 +549,25 @@ function update() {
     }
   }
 
+  // Smoothly clear last aliens during JF-17 Thunder solo finale
   if (progress > 0.72 && aliveAliens.length > 0) {
     const targetAlien = aliveAliens[0];
-    targetAlien.hp -= 4.5;
+    targetAlien.hp -= 5;
     if (targetAlien.hp <= 0) {
       targetAlien.alive = false;
-      spawnExplosion(targetAlien.x, targetAlien.y, 1.2);
+      spawnExplosion(targetAlien.x, targetAlien.y, 1.3);
     }
   }
 
+  // Alien Plasma Bullets
   for (let i = enemyBullets.length - 1; i >= 0; i--) {
     const eb = enemyBullets[i];
     eb.x += eb.vx;
     eb.y += eb.vy;
 
     allies.forEach(jet => {
-      if (jet.alive && jet.isWinner && Math.hypot(eb.x - jet.x, eb.y - jet.y) < 32) {
-        eb.vx = (eb.x < jet.x) ? -4 : 4;
+      if (jet.alive && jet.isWinner && Math.hypot(eb.x - jet.x, eb.y - jet.y) < 38) {
+        eb.vx = (eb.x < jet.x) ? -4.5 : 4.5;
       }
     });
 
@@ -407,6 +576,7 @@ function update() {
     }
   }
 
+  // Explosions
   for (let i = explosions.length - 1; i >= 0; i--) {
     const ex = explosions[i];
     ex.x += ex.vx;
@@ -417,54 +587,59 @@ function update() {
 
   if (aliens.every(a => !a.alive) && !victory) {
     victory = true;
-    addFeed(`🏆 PAKISTAN DEFEATED THE ALIENS!`, '#00ff88');
+    addFeed(`🏆 JF-17 THUNDER DESTROYED ALL ALIENS!`, '#00ff88');
   }
 }
 
 function draw() {
   drawBackground();
 
+  // Top Header (Shifted right so Top-Left has clean space for Dog Commentator)
   const cx = canvas.width / 2;
   ctx.textAlign = 'center';
   ctx.fillStyle = '#ffd700';
   ctx.strokeStyle = '#000';
   ctx.lineWidth = 4;
   ctx.font = 'bold 16px Arial';
-  ctx.strokeText('6 JETS VS ALIENS! WHO SURVIVES?', cx + 36, 40);
-  ctx.fillText('6 JETS VS ALIENS! WHO SURVIVES?', cx + 36, 40);
+  ctx.strokeText('6 FIGHTER JETS VS ALIENS!', cx + 38, 40);
+  ctx.fillText('6 FIGHTER JETS VS ALIENS!', cx + 38, 40);
 
   const aliveJetsCount = allies.filter(a => a.alive).length;
   const aliveAliensCount = aliens.filter(a => a.alive).length;
   ctx.fillStyle = '#ffffff';
   ctx.font = 'bold 13px Arial';
-  ctx.strokeText(`ALLIES: ${aliveJetsCount}/6   |   ALIENS: ${aliveAliensCount}`, cx + 36, 62);
-  ctx.fillText(`ALLIES: ${aliveJetsCount}/6   |   ALIENS: ${aliveAliensCount}`, cx + 36, 62);
+  ctx.strokeText(`JETS: ${aliveJetsCount}/6   |   ALIENS: ${aliveAliensCount}`, cx + 38, 62);
+  ctx.fillText(`JETS: ${aliveJetsCount}/6   |   ALIENS: ${aliveAliensCount}`, cx + 38, 62);
 
+  // Glowing Arcade Laser Bolts
   playerBullets.forEach(b => {
     ctx.fillStyle = b.color;
     ctx.beginPath();
-    ctx.ellipse(b.x, b.y, 3.2, 9, 0, 0, Math.PI * 2);
+    ctx.ellipse(b.x, b.y, 3.8, 11, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.ellipse(b.x, b.y - 2, 1.5, 4, 0, 0, Math.PI * 2);
+    ctx.ellipse(b.x, b.y - 2, 1.8, 5, 0, 0, Math.PI * 2);
     ctx.fill();
   });
 
+  // Alien Plasma Orbs
   enemyBullets.forEach(eb => {
     ctx.fillStyle = '#ff1744';
     ctx.beginPath();
-    ctx.arc(eb.x, eb.y, 4.5, 0, Math.PI * 2);
+    ctx.arc(eb.x, eb.y, 5, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = '#ffffff';
     ctx.beginPath();
-    ctx.arc(eb.x, eb.y, 2, 0, Math.PI * 2);
+    ctx.arc(eb.x, eb.y, 2.2, 0, Math.PI * 2);
     ctx.fill();
   });
 
+  // Draw Aliens & Pro Fighter Jets
   aliens.forEach(a => { if (a.alive) drawAlienShip(a); });
-  allies.forEach(j => { if (j.alive) drawAlliedJet(j); });
+  allies.forEach(j => { if (j.alive) drawProFighterJet(j); });
 
+  // Fire Explosions
   explosions.forEach(ex => {
     ctx.globalAlpha = ex.life;
     ctx.fillStyle = ex.color;
@@ -474,30 +649,37 @@ function draw() {
   });
   ctx.globalAlpha = 1;
 
+  // Kill Feed
   killFeed.forEach((f, i) => {
-    ctx.font = 'bold 14px Arial';
+    ctx.font = 'bold 13.5px Arial';
     ctx.textAlign = 'center';
     ctx.strokeStyle = '#000';
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 3.5;
     ctx.strokeText(f.text, cx, 92 + i * 20);
     ctx.fillStyle = f.color;
     ctx.fillText(f.text, cx, 92 + i * 20);
   });
 
+  // Final Victory Banner
   if (victory) {
-    ctx.fillStyle = 'rgba(0, 20, 8, 0.85)';
-    ctx.fillRect(cx - 150, canvas.height * 0.42, 300, 105);
+    ctx.fillStyle = 'rgba(0, 22, 10, 0.88)';
+    ctx.fillRect(cx - 158, canvas.height * 0.40, 316, 125);
     ctx.strokeStyle = '#00ff88';
     ctx.lineWidth = 3;
-    ctx.strokeRect(cx - 150, canvas.height * 0.42, 300, 105);
+    ctx.strokeRect(cx - 158, canvas.height * 0.40, 316, 125);
 
     ctx.fillStyle = '#ffd700';
-    ctx.font = 'bold 18px Arial';
-    ctx.fillText('🏆 LAST FIGHTER STANDING!', cx, canvas.height * 0.42 + 38);
+    ctx.font = 'bold 17px Arial';
+    ctx.fillText('🏆 LAST JET STANDING!', cx, canvas.height * 0.40 + 34);
 
+    drawCountryFlag('PK', cx - 102, canvas.height * 0.40 + 68, 28, 19);
     ctx.fillStyle = '#00ff88';
-    ctx.font = 'bold 25px Arial';
-    ctx.fillText('🇵🇰 PAKISTAN WINS!', cx, canvas.height * 0.42 + 76);
+    ctx.font = 'bold 24px Arial';
+    ctx.fillText('PAKISTAN WINS!', cx + 16, canvas.height * 0.40 + 76);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 14px Arial';
+    ctx.fillText('JF-17 THUNDER', cx, canvas.height * 0.40 + 105);
   }
 }
 
