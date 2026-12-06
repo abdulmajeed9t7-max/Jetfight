@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Jets vs Aliens Battle Royale</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #040711;
+    color: #fff;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    overflow: hidden;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+  }
+  canvas {
+    display: block;
+    background: radial-gradient(circle at center, #0c1836 0%, #03060f 100%);
+    box-shadow: 0 0 30px rgba(0, 180, 255, 0.25);
+  }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// Responsive 9:16 Vertical Layout
+function resize() {
+  const targetRatio = 9 / 16;
+  let w = window.innerWidth;
+  let h = window.innerHeight;
+  if (w / h > targetRatio) {
+    w = h * targetRatio;
+  } else {
+    h = w / targetRatio;
+  }
+  canvas.width = w;
+  canvas.height = h;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// Game State
+let jets = [];
+let aliens = [];
+let lasers = [];
+let particles = [];
+let killFeed = [];
+let gameOver = false;
+let winnerDeclared = false;
+let startTime = Date.now();
+const MATCH_DURATION = 38000; // ~38 seconds dramatic battle
+
+const COUNTRY_JETS = [
+  { id: 'PK', name: 'PAKISTAN', flag: '🇵🇰', color: '#00ff88', isWinner: true },
+  { id: 'RU', name: 'RUSSIA', flag: '🇷🇺', color: '#4da6ff', isWinner: false },
+  { id: 'US', name: 'USA', flag: '🇺🇸', color: '#ff5c5c', isWinner: false },
+  { id: 'IN', name: 'INDIA', flag: '🇮🇳', color: '#ff9933', isWinner: false },
+  { id: 'CN', name: 'CHINA', flag: '🇨🇳', color: '#ff3333', isWinner: false },
+  { id: 'TR', name: 'TURKEY', flag: '🇹🇷', color: '#ff6699', isWinner: false }
+];
+
+// Stars background
+const stars = Array.from({ length: 80 }, () => ({
+  x: Math.random(),
+  y: Math.random(),
+  r: Math.random() * 1.8 + 0.4,
+  speed: Math.random() * 0.001 + 0.0005
+}));
+
+function initGame() {
+  jets = [];
+  aliens = [];
+  lasers = [];
+  particles = [];
+  killFeed = [];
+  gameOver = false;
+  winnerDeclared = false;
+  startTime = Date.now();
+
+  const cx = canvas.width / 2;
+  const cy = canvas.height * 0.56;
+  const radius = Math.min(canvas.width, canvas.height) * 0.34;
+
+  // Spawn 6 Country Fighter Jets
+  COUNTRY_JETS.forEach((c, i) => {
+    const angle = (Math.PI * 2 / COUNTRY_JETS.length) * i;
+    jets.push({
+      ...c,
+      x: cx + Math.cos(angle) * (radius * 0.65),
+      y: cy + Math.sin(angle) * (radius * 0.65),
+      vx: (Math.random() - 0.5) * 4,
+      vy: (Math.random() - 0.5) * 4,
+      angle: angle,
+      hp: c.isWinner ? 220 : 100,
+      maxHp: c.isWinner ? 220 : 100,
+      alive: true,
+      cooldown: Math.random() * 30,
+      elimOrder: c.isWinner ? 99 : i // Controlled dramatic pacing
+    });
+  });
+
+  // Spawn 8 Alien UFOs
+  for (let i = 0; i < 8; i++) {
+    const angle = (Math.PI * 2 / 8) * i + 0.3;
+    aliens.push({
+      id: 'ALIEN-' + (i + 1),
+      x: cx + Math.cos(angle) * (radius * 0.85),
+      y: cy + Math.sin(angle) * (radius * 0.85),
+      vx: (Math.random() - 0.5) * 3.5,
+      vy: (Math.random() - 0.5) * 3.5,
+      hp: 85,
+      alive: true,
+      cooldown: Math.random() * 40,
+      pulse: Math.random() * Math.PI
+    });
+  }
+}
+
+function addExplosion(x, y, color, count = 25) {
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = Math.random() * 5 + 1;
+    particles.push({
+      x, y,
+      vx: Math.cos(a) * sp,
+      vy: Math.sin(a) * sp,
+      life: 1,
+      decay: Math.random() * 0.03 + 0.02,
+      color,
+      size: Math.random() * 4 + 2
+    });
+  }
+}
+
+function addFeed(text, color = '#fff') {
+  killFeed.unshift({ text, color, time: Date.now() });
+  if (killFeed.length > 3) killFeed.pop();
+}
+
+function drawFighterJet(jet) {
+  ctx.save();
+  ctx.translate(jet.x, jet.y);
+  ctx.rotate(jet.angle);
+
+  // Engine afterburner flame
+  ctx.fillStyle = '#00e5ff';
+  ctx.beginPath();
+  ctx.moveTo(-16, -3);
+  ctx.lineTo(-26 - Math.random() * 8, 0);
+  ctx.lineTo(-16, 3);
+  ctx.fill();
+
+  // Jet Body (Delta Wing Fighter)
+  ctx.fillStyle = jet.isWinner ? '#145a32' : '#2c3e50';
+  ctx.strokeStyle = jet.color;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(20, 0);       // Nose
+  ctx.lineTo(-6, -15);     // Left wing
+  ctx.lineTo(-12, -5);
+  ctx.lineTo(-17, -9);     // Left tail
+  ctx.lineTo(-15, 0);
+  ctx.lineTo(-17, 9);      // Right tail
+  ctx.lineTo(-12, 5);
+  ctx.lineTo(-6, 15);      // Right wing
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Cockpit
+  ctx.fillStyle = '#85c1e9';
+  ctx.beginPath();
+  ctx.ellipse(5, 0, 6, 2.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+
+  // Flag & Name Tag above Jet
+  ctx.font = 'bold 13px Arial';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText(`${jet.flag} ${jet.id}`, jet.x, jet.y - 22);
+}
+
+function drawAlienUFO(alien) {
+  alien.pulse += 0.08;
+  ctx.save();
+  ctx.translate(alien.x, alien.y);
+
+  // Glow aura
+  const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 24);
+  glow.addColorStop(0, 'rgba(180, 0, 255, 0.8)');
+  glow.addColorStop(1, 'rgba(180, 0, 255, 0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(0, 0, 24, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Saucer Disc
+  ctx.fillStyle = '#6c3483';
+  ctx.strokeStyle = '#d2b4de';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.ellipse(0, 2, 16, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Dome
+  ctx.fillStyle = '#00ff66';
+  ctx.beginPath();
+  ctx.arc(0, -2, 7, Math.PI, 0);
+  ctx.fill();
+
+  ctx.restore();
+}
+
+function update() {
+  const elapsed = Date.now() - startTime;
+  const progress = Math.min(elapsed / MATCH_DURATION, 1);
+
+  const cx = canvas.width / 2;
+  const cy = canvas.height * 0.56;
+  const arenaRadius = Math.min(canvas.width, canvas.height) * 0.43;
+
+  // Update Fighter Jets
+  jets.forEach(jet => {
+    if (!jet.alive) return;
+
+    // Pick target (Alien first, else enemy jet)
+    const aliveAliens = aliens.filter(a => a.alive);
+    let target = aliveAliens.length > 0
+      ? aliveAliens[Math.floor(Math.random() * aliveAliens.length)]
+      : null;
+
+    if (target) {
+      const dx = target.x - jet.x;
+      const dy = target.y - jet.y;
+      const dist = Math.hypot(dx, dy);
+      jet.vx += (dx / dist) * 0.14;
+      jet.vy += (dy / dist) * 0.14;
+    }
+
+    // Speed limit
+    const speed = Math.hypot(jet.vx, jet.vy);
+    const maxSpeed = 3.8;
+    if (speed > maxSpeed) {
+      jet.vx = (jet.vx / speed) * maxSpeed;
+      jet.vy = (jet.vy / speed) * maxSpeed;
+    }
+
+    jet.x += jet.vx;
+    jet.y += jet.vy;
+    jet.angle = Math.atan2(jet.vy, jet.vx);
+
+    // Keep inside circular arena
+    const distCenter = Math.hypot(jet.x - cx, jet.y - cy);
+    if (distCenter > arenaRadius - 20) {
+      const ang = Math.atan2(cy - jet.y, cx - jet.x);
+      jet.vx += Math.cos(ang) * 0.6;
+      jet.vy += Math.sin(ang) * 0.6;
+    }
+
+    // Fire lasers
+    jet.cooldown--;
+    if (jet.cooldown <= 0 && target) {
+      jet.cooldown = jet.isWinner ? 16 : 26;
+      const ang = Math.atan2(target.y - jet.y, target.x - jet.x);
+      lasers.push({
+        x: jet.x + Math.cos(ang) * 18,
+        y: jet.y + Math.sin(ang) * 18,
+        vx: Math.cos(ang) * 8,
+        vy: Math.sin(ang) * 8,
+        fromJet: true,
+        owner: jet,
+        color: jet.color
+      });
+    }
+
+    // Controlled dramatic eliminations for non-winner jets
+    if (!jet.isWinner) {
+      const elimThreshold = 0.18 + (jet.elimOrder * 0.13);
+      if (progress > elimThreshold && jet.alive) {
+        jet.hp -= 1.8;
+        if (jet.hp <= 0) {
+          jet.alive = false;
+          addExplosion(jet.x, jet.y, '#ff5500', 35);
+          addFeed(`💥 ${jet.flag} ${jet.name} SHOT DOWN!`, '#ff6b6b');
+        }
+      }
+    }
+  });
+
+  // Update Aliens
+  aliens.forEach((alien, idx) => {
+    if (!alien.alive) return;
+
+    const aliveJets = jets.filter(j => j.alive);
+    const target = aliveJets.length > 0 ? aliveJets[idx % aliveJets.length] : null;
+
+    if (target) {
+      const dx = target.x - alien.x;
+      const dy = target.y - alien.y;
+      const dist = Math.hypot(dx, dy);
+      alien.vx += (dx / dist) * 0.1;
+      alien.vy += (dy / dist) * 0.1;
+    }
+
+    const sp = Math.hypot(alien.vx, alien.vy);
+    if (sp > 3.1) {
+      alien.vx = (alien.vx / sp) * 3.1;
+      alien.vy = (alien.vy / sp) * 3.1;
+    }
+
+    alien.x += alien.vx;
+    alien.y += alien.vy;
+
+    const distCenter = Math.hypot(alien.x - cx, alien.y - cy);
+    if (distCenter > arenaRadius - 20) {
+      const ang = Math.atan2(cy - alien.y, cx - alien.x);
+      alien.vx += Math.cos(ang) * 0.5;
+      alien.vy += Math.sin(ang) * 0.5;
+    }
+
+    alien.cooldown--;
+    if (alien.cooldown <= 0 && target) {
+      alien.cooldown = 34;
+      const ang = Math.atan2(target.y - alien.y, target.x - alien.x);
+      lasers.push({
+        x: alien.x,
+        y: alien.y,
+        vx: Math.cos(ang) * 6.5,
+        vy: Math.sin(ang) * 6.5,
+        fromJet: false,
+        color: '#bf00ff'
+      });
+    }
+
+    // Gradual alien destruction so final alien falls right at the end
+    const alienThreshold = 0.12 + (idx * 0.11);
+    if (progress > alienThreshold && alien.alive) {
+      alien.hp -= 1.6;
+      if (alien.hp <= 0) {
+        alien.alive = false;
+        addExplosion(alien.x, alien.y, '#bf00ff', 30);
+        addFeed(`🛸 ALIEN UFO DESTROYED!`, '#d2b4de');
+      }
+    }
+  });
+
+  // Update Lasers
+  for (let i = lasers.length - 1; i >= 0; i--) {
+    const l = lasers[i];
+    l.x += l.vx;
+    l.y += l.vy;
+
+    if (l.fromJet) {
+      for (const alien of aliens) {
+        if (alien.alive && Math.hypot(l.x - alien.x, l.y - alien.y) < 18) {
+          alien.hp -= l.owner.isWinner ? 14 : 6;
+          addExplosion(l.x, l.y, '#00ff88', 5);
+          lasers.splice(i, 1);
+          if (alien.hp <= 0) {
+            alien.alive = false;
+            addExplosion(alien.x, alien.y, '#bf00ff', 30);
+            addFeed(`🛸 ${l.owner.flag} DESTROYED ALIEN!`, '#00ff88');
+          }
+          break;
+        }
+      }
+    } else {
+      for (const jet of jets) {
+        if (jet.alive && Math.hypot(l.x - jet.x, l.y - jet.y) < 16) {
+          if (!jet.isWinner) jet.hp -= 8;
+          addExplosion(l.x, l.y, '#ffaa00', 4);
+          lasers.splice(i, 1);
+          if (!jet.isWinner && jet.hp <= 0) {
+            jet.alive = false;
+            addExplosion(jet.x, jet.y, '#ff5500', 35);
+            addFeed(`💥 ${jet.flag} ${jet.name} ELIMINATED!`, '#ff6b6b');
+          }
+          break;
+        }
+      }
+    }
+
+    if (lasers[i] && Math.hypot(l.x - cx, l.y - cy) > arenaRadius + 20) {
+      lasers.splice(i, 1);
+    }
+  }
+
+  // Update Particles
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life -= p.decay;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+
+  // Check Victory Condition
+  const aliveJets = jets.filter(j => j.alive);
+  const aliveAliens = aliens.filter(a => a.alive);
+  if (aliveJets.length === 1 && aliveAliens.length === 0 && !winnerDeclared) {
+    winnerDeclared = true;
+    addFeed(`🏆 PAKISTAN SAVED EARTH!`, '#00ff88');
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Moving Starfield
+  stars.forEach(s => {
+    s.y += s.speed;
+    if (s.y > 1) s.y = 0;
+    ctx.fillStyle = 'rgba(255,255,255,0.6)';
+    ctx.beginPath();
+    ctx.arc(s.x * canvas.width, s.y * canvas.height, s.r, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  const cx = canvas.width / 2;
+  const cy = canvas.height * 0.56;
+  const arenaRadius = Math.min(canvas.width, canvas.height) * 0.43;
+
+  // Glowing Battle Arena Ring
+  ctx.strokeStyle = '#00bfff';
+  ctx.lineWidth = 4;
+  ctx.shadowColor = '#00bfff';
+  ctx.shadowBlur = 15;
+  ctx.beginPath();
+  ctx.arc(cx, cy, arenaRadius, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Top Header Text (Shifted slightly right so top-left has room for Dog Overlay)
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#ffd700';
+  ctx.font = 'bold 17px Arial';
+  ctx.fillText('JETS VS ALIENS! WHO WINS?', cx + 38, 42);
+
+  const aliveJetsCount = jets.filter(j => j.alive).length;
+  const aliveAliensCount = aliens.filter(a => a.alive).length;
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 14px Arial';
+  ctx.fillText(`JETS: ${aliveJetsCount}  |  ALIENS: ${aliveAliensCount}`, cx + 38, 66);
+
+  // Lasers
+  lasers.forEach(l => {
+    ctx.strokeStyle = l.color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(l.x, l.y);
+    ctx.lineTo(l.x - l.vx * 2, l.y - l.vy * 2);
+    ctx.stroke();
+  });
+
+  // Aliens & Jets
+  aliens.forEach(a => { if (a.alive) drawAlienUFO(a); });
+  jets.forEach(j => { if (j.alive) drawFighterJet(j); });
+
+  // Explosions
+  particles.forEach(p => {
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+
+  // Bottom Elimination Feed
+  killFeed.forEach((item, idx) => {
+    ctx.fillStyle = item.color;
+    ctx.font = 'bold 13px Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText(item.text, cx, canvas.height - 65 + idx * 20);
+  });
+
+  // Winner Banner
+  if (winnerDeclared) {
+    ctx.fillStyle = 'rgba(0, 20, 10, 0.82)';
+    ctx.fillRect(cx - 155, cy - 55, 310, 110);
+    ctx.strokeStyle = '#00ff88';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(cx - 155, cy - 55, 310, 110);
+
+    ctx.fillStyle = '#ffd700';
+    ctx.font = 'bold 20px Arial';
+    ctx.fillText('🏆 LAST JET STANDING!', cx, cy - 15);
+
+    ctx.fillStyle = '#00ff88';
+    ctx.font = 'bold 26px Arial';
+    ctx.fillText('🇵🇰 PAKISTAN WINS!', cx, cy + 25);
+  }
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+initGame();
+loop();
+</script>
+</body>
+  </html>
+  
