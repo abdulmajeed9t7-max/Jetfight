@@ -24,11 +24,11 @@
   }
   .header {
     text-align: center;
-    margin-top: 28px;
+    margin-top: 24px;
     z-index: 10;
   }
   .header h1 {
-    font-size: 20px;
+    font-size: 19px;
     font-weight: 800;
     color: #facc15;
     letter-spacing: 1px;
@@ -36,17 +36,17 @@
     text-shadow: 0 2px 10px rgba(250, 204, 21, 0.35);
   }
   .header .sub {
-    font-size: 12px;
+    font-size: 11px;
     color: #94a3b8;
-    margin-top: 4px;
+    margin-top: 3px;
     letter-spacing: 1.5px;
     text-transform: uppercase;
   }
   .header .count {
-    font-size: 38px;
+    font-size: 36px;
     font-weight: 900;
     color: #ffffff;
-    margin-top: 2px;
+    margin-top: 1px;
   }
   canvas {
     position: absolute;
@@ -56,22 +56,21 @@
     height: 100%;
   }
   .status-bar {
-    margin-bottom: 34px;
+    margin-bottom: 30px;
     z-index: 10;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 10px;
   }
   .out-badge {
-    background: rgba(15, 23, 42, 0.9);
+    background: rgba(15, 23, 42, 0.92);
     border: 1.5px solid #334155;
-    padding: 8px 18px;
+    padding: 8px 20px;
     border-radius: 999px;
     font-size: 14px;
     font-weight: 700;
     color: #f8fafc;
-    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.6);
     transition: transform 0.15s ease;
   }
   .out-badge span {
@@ -81,7 +80,7 @@
   .winner-overlay {
     position: fixed;
     inset: 0;
-    background: rgba(11, 14, 20, 0.85);
+    background: rgba(11, 14, 20, 0.88);
     display: none;
     flex-direction: column;
     align-items: center;
@@ -91,25 +90,29 @@
     padding: 20px;
   }
   .winner-overlay h2 {
-    font-size: 26px;
+    font-size: 24px;
     color: #facc15;
-    margin-bottom: 10px;
+    margin-bottom: 14px;
     text-transform: uppercase;
   }
-  .winner-card {
-    padding: 24px 36px;
-    border-radius: 20px;
-    font-size: 32px;
+  #winnerCanvas {
+    position: static;
+    width: 150px;
+    height: 150px;
+    margin-bottom: 12px;
+  }
+  .winner-title {
+    font-size: 28px;
     font-weight: 900;
-    margin: 15px 0 25px;
-    box-shadow: 0 0 35px rgba(250, 204, 21, 0.4);
-    border: 3px solid #ffffff;
+    color: #ffffff;
+    margin-bottom: 24px;
+    letter-spacing: 1px;
   }
   button {
     background: #38bdf8;
     color: #0f172a;
     border: none;
-    padding: 12px 28px;
+    padding: 12px 30px;
     font-size: 16px;
     font-weight: 800;
     border-radius: 999px;
@@ -137,7 +140,8 @@
 
   <div class="winner-overlay" id="winnerOverlay">
     <h2>🏆 CHAMPION TRUCK BRAND 🏆</h2>
-    <div class="winner-card" id="winnerName">SCANIA</div>
+    <canvas id="winnerCanvas" width="160" height="160"></canvas>
+    <div class="winner-title" id="winnerName">SCANIA</div>
     <button onclick="resetGame()">PLAY AGAIN</button>
   </div>
 
@@ -148,37 +152,436 @@
   const outBadgeEl = document.getElementById('outBadge');
   const winnerOverlay = document.getElementById('winnerOverlay');
   const winnerNameEl = document.getElementById('winnerName');
+  const winnerCanvas = document.getElementById('winnerCanvas');
+  const wCtx = winnerCanvas.getContext('2d');
 
-  // Truck Brands List (Colors & Short Badges)
+  // High-Detail Vector Logo Renderer for Each Truck Brand
+  function drawBrandLogo(c, id, x, y, r) {
+    c.save();
+    c.translate(x, y);
+
+    c.beginPath();
+    c.arc(0, 0, r, 0, Math.PI * 2);
+    c.fillStyle = '#ffffff';
+    c.fill();
+
+    c.save();
+    c.clip();
+
+    switch (id) {
+      case 'MERCEDES': {
+        const grad = c.createRadialGradient(0, -r * 0.3, r * 0.1, 0, 0, r);
+        grad.addColorStop(0, '#334155');
+        grad.addColorStop(1, '#0f172a');
+        c.fillStyle = grad;
+        c.fillRect(-r, -r, r * 2, r * 2);
+
+        c.strokeStyle = '#e2e8f0';
+        c.lineWidth = r * 0.11;
+        c.beginPath();
+        c.arc(0, 0, r * 0.84, 0, Math.PI * 2);
+        c.stroke();
+
+        c.fillStyle = '#f8fafc';
+        for (let i = 0; i < 3; i++) {
+          c.save();
+          c.rotate((i * 120 * Math.PI) / 180);
+          c.beginPath();
+          c.moveTo(0, -r * 0.82);
+          c.lineTo(r * 0.13, -r * 0.1);
+          c.lineTo(0, 0);
+          c.closePath();
+          c.fill();
+
+          c.fillStyle = '#94a3b8';
+          c.beginPath();
+          c.moveTo(0, -r * 0.82);
+          c.lineTo(-r * 0.13, -r * 0.1);
+          c.lineTo(0, 0);
+          c.closePath();
+          c.fill();
+          c.restore();
+        }
+        break;
+      }
+
+      case 'VOLVO': {
+        c.fillStyle = '#f1f5f9';
+        c.fillRect(-r, -r, r * 2, r * 2);
+
+        c.strokeStyle = '#1e3a8a';
+        c.lineWidth = r * 0.16;
+        c.beginPath();
+        c.arc(0, 0, r * 0.72, 0, Math.PI * 2);
+        c.stroke();
+
+        c.strokeStyle = '#1e3a8a';
+        c.lineWidth = r * 0.13;
+        c.beginPath();
+        c.moveTo(-r * 0.55, r * 0.55);
+        c.lineTo(r * 0.62, -r * 0.62);
+        c.stroke();
+
+        c.fillStyle = '#1e3a8a';
+        c.beginPath();
+        c.moveTo(r * 0.72, -r * 0.72);
+        c.lineTo(r * 0.35, -r * 0.68);
+        c.lineTo(r * 0.68, -r * 0.35);
+        c.closePath();
+        c.fill();
+
+        c.fillStyle = '#1d4ed8';
+        c.fillRect(-r * 0.92, -r * 0.21, r * 1.84, r * 0.42);
+        c.fillStyle = '#ffffff';
+        c.font = `900 ${Math.max(6, Math.floor(r * 0.33))}px Arial`;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText('VOLVO', 0, 1);
+        break;
+      }
+
+      case 'SCANIA': {
+        c.fillStyle = '#0f294a';
+        c.fillRect(-r, -r, r * 2, r * 2);
+
+        c.strokeStyle = '#dc2626';
+        c.lineWidth = r * 0.12;
+        c.beginPath();
+        c.arc(0, 0, r * 0.84, 0, Math.PI * 2);
+        c.stroke();
+
+        c.fillStyle = '#facc15';
+        c.beginPath();
+        c.moveTo(-r * 0.32, -r * 0.36);
+        c.lineTo(-r * 0.38, -r * 0.62);
+        c.lineTo(-r * 0.15, -r * 0.48);
+        c.lineTo(0, -r * 0.68);
+        c.lineTo(r * 0.15, -r * 0.48);
+        c.lineTo(r * 0.38, -r * 0.62);
+        c.lineTo(r * 0.32, -r * 0.36);
+        c.closePath();
+        c.fill();
+
+        c.fillStyle = '#ef4444';
+        c.beginPath();
+        c.arc(0, r * 0.04, r * 0.38, 0, Math.PI * 2);
+        c.fill();
+
+        c.fillStyle = '#facc15';
+        c.beginPath();
+        c.moveTo(r * 0.25, -r * 0.05);
+        c.lineTo(r * 0.56, r * 0.05);
+        c.lineTo(r * 0.25, r * 0.18);
+        c.closePath();
+        c.fill();
+
+        c.fillStyle = '#ffffff';
+        c.font = `900 ${Math.max(5, Math.floor(r * 0.26))}px Arial`;
+        c.textAlign = 'center';
+        c.fillText('SCANIA', 0, r * 0.68);
+        break;
+      }
+
+      case 'RENAULT': {
+        c.fillStyle = '#111827';
+        c.fillRect(-r, -r, r * 2, r * 2);
+
+        c.strokeStyle = '#e2e8f0';
+        c.lineWidth = r * 0.16;
+        c.beginPath();
+        c.moveTo(0, -r * 0.72);
+        c.lineTo(r * 0.52, 0);
+        c.lineTo(0, r * 0.72);
+        c.lineTo(-r * 0.52, 0);
+        c.closePath();
+        c.stroke();
+
+        c.strokeStyle = '#94a3b8';
+        c.lineWidth = r * 0.07;
+        c.beginPath();
+        c.moveTo(0, -r * 0.44);
+        c.lineTo(r * 0.3, 0);
+        c.lineTo(0, r * 0.44);
+        c.lineTo(-r * 0.3, 0);
+        c.closePath();
+        c.stroke();
+        break;
+      }
+
+      case 'MAN': {
+        c.fillStyle = '#1e293b';
+        c.fillRect(-r, -r, r * 2, r * 2);
+
+        c.fillStyle = '#cbd5e1';
+        c.beginPath();
+        c.arc(0, -r * 0.22, r * 0.48, Math.PI, 0);
+        c.fill();
+
+        c.fillStyle = '#ffffff';
+        c.font = `900 ${Math.max(7, Math.floor(r * 0.52))}px Arial Black, Arial`;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText('MAN', 0, r * 0.25);
+        break;
+      }
+
+      case 'DAF': {
+        c.fillStyle = '#0f172a';
+        c.fillRect(-r, -r, r * 2, r * 2);
+
+        c.fillStyle = '#38bdf8';
+        c.font = `900 ${Math.max(7, Math.floor(r * 0.56))}px Arial Black, Arial`;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText('DAF', 0, -r * 0.06);
+
+        c.fillStyle = '#ef4444';
+        c.fillRect(-r * 0.58, r * 0.3, r * 1.16, r * 0.16);
+        break;
+      }
+
+      case 'IVECO': {
+        c.fillStyle = '#1d4ed8';
+        c.fillRect(-r, -r, r * 2, r * 2);
+
+        c.fillStyle = '#ffffff';
+        c.font = `900 ${Math.max(6, Math.floor(r * 0.44))}px Arial Black, Arial`;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText('IVECO', 0, 1);
+        break;
+      }
+
+      case 'PETERBILT': {
+        c.fillStyle = '#f8fafc';
+        c.fillRect(-r, -r, r * 2, r * 2);
+
+        c.fillStyle = '#dc2626';
+        c.beginPath();
+        c.ellipse(0, 0, r * 0.86, r * 0.5, 0, 0, Math.PI * 2);
+        c.fill();
+        c.lineWidth = r * 0.08;
+        c.strokeStyle = '#94a3b8';
+        c.stroke();
+
+        c.fillStyle = '#ffffff';
+        c.font = `italic 900 ${Math.max(5, Math.floor(r * 0.31))}px Georgia, serif`;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText('Peterbilt', 0, 1);
+        break;
+      }
+
+      case 'KENWORTH': {
+        c.fillStyle = '#f1f5f9';
+        c.fillRect(-r, -r, r * 2, r * 2);
+
+        c.fillStyle = '#dc2626';
+        c.beginPath();
+        c.arc(0, 0, r * 0.72, 0, Math.PI * 2);
+        c.fill();
+
+        c.fillStyle = '#ffffff';
+        c.font = `900 ${Math.max(7, Math.floor(r * 0.52))}px Arial Black, Arial`;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText('KW', 0, 1);
+        break;
+      }
+
+      case 'FREIGHTLINER': {
+        c.fillStyle = '#1e293b';
+        c.fillRect(-r, -r, r * 2, r * 2);
+
+        c.fillStyle = '#cbd5e1';
+        c.beginPath();
+        c.moveTo(-r * 0.85, -r * 0.15);
+        c.lineTo(r * 0.85, -r * 0.15);
+        c.lineTo(r * 0.55, r * 0.22);
+        c.lineTo(-r * 0.55, r * 0.22);
+        c.closePath();
+        c.fill();
+
+        c.fillStyle = '#0284c7';
+        c.beginPath();
+        c.arc(0, 0, r * 0.36, 0, Math.PI * 2);
+        c.fill();
+
+        c.fillStyle = '#ffffff';
+        c.font = `900 ${Math.max(6, Math.floor(r * 0.42))}px Arial`;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText('F', 0, 1);
+        break;
+      }
+
+      case 'MACK': {
+        c.fillStyle = '#0f172a';
+        c.fillRect(-r, -r, r * 2, r * 2);
+
+        c.strokeStyle = '#facc15';
+        c.lineWidth = r * 0.1;
+        c.beginPath();
+        c.ellipse(0, 0, r * 0.82, r * 0.52, 0, 0, Math.PI * 2);
+        c.stroke();
+
+        c.fillStyle = '#ffffff';
+        c.font = `900 ${Math.max(6, Math.floor(r * 0.44))}px Arial Black, Arial`;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText('MACK', 0, 1);
+        break;
+      }
+
+      case 'HINO': {
+        c.fillStyle = '#f8fafc';
+        c.fillRect(-r, -r, r * 2, r * 2);
+
+        c.strokeStyle = '#dc2626';
+        c.lineWidth = r * 0.14;
+        c.beginPath();
+        c.ellipse(0, -r * 0.1, r * 0.68, r * 0.44, 0, 0, Math.PI * 2);
+        c.stroke();
+
+        c.beginPath();
+        c.moveTo(-r * 0.65, -r * 0.1);
+        c.lineTo(r * 0.65, -r * 0.1);
+        c.stroke();
+
+        c.fillStyle = '#dc2626';
+        c.font = `900 ${Math.max(5, Math.floor(r * 0.3))}px Arial`;
+        c.textAlign = 'center';
+        c.fillText('HINO', 0, r * 0.66);
+        break;
+      }
+
+      case 'ISUZU': {
+        c.fillStyle = '#ffffff';
+        c.fillRect(-r, -r, r * 2, r * 2);
+
+        c.fillStyle = '#dc2626';
+        c.font = `900 ${Math.max(6, Math.floor(r * 0.43))}px Arial Black, Arial`;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText('ISUZU', 0, 1);
+        break;
+      }
+
+      case 'TATA': {
+        c.fillStyle = '#1d4ed8';
+        c.fillRect(-r, -r, r * 2, r * 2);
+
+        c.strokeStyle = '#ffffff';
+        c.lineWidth = r * 0.13;
+        c.lineCap = 'round';
+        c.beginPath();
+        c.arc(0, r * 0.15, r * 0.58, Math.PI * 1.18, Math.PI * 1.82);
+        c.stroke();
+
+        c.beginPath();
+        c.moveTo(0, -r * 0.42);
+        c.lineTo(0, r * 0.48);
+        c.stroke();
+        break;
+      }
+
+      case 'FORD': {
+        c.fillStyle = '#f8fafc';
+        c.fillRect(-r, -r, r * 2, r * 2);
+
+        c.fillStyle = '#1e40af';
+        c.beginPath();
+        c.ellipse(0, 0, r * 0.86, r * 0.52, 0, 0, Math.PI * 2);
+        c.fill();
+        c.lineWidth = r * 0.07;
+        c.strokeStyle = '#93c5fd';
+        c.stroke();
+
+        c.fillStyle = '#ffffff';
+        c.font = `italic 900 ${Math.max(6, Math.floor(r * 0.44))}px Georgia, serif`;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText('Ford', 0, 1);
+        break;
+      }
+
+      case 'FUSO': {
+        c.fillStyle = '#ffffff';
+        c.fillRect(-r, -r, r * 2, r * 2);
+
+        c.fillStyle = '#dc2626';
+        c.beginPath();
+        c.moveTo(0, -r * 0.72);
+        c.lineTo(r * 0.22, -r * 0.36);
+        c.lineTo(0, 0);
+        c.lineTo(-r * 0.22, -r * 0.36);
+        c.closePath();
+        c.fill();
+
+        c.beginPath();
+        c.moveTo(0, 0);
+        c.lineTo(-r * 0.22, r * 0.36);
+        c.lineTo(-r * 0.62, r * 0.36);
+        c.lineTo(-r * 0.4, 0);
+        c.closePath();
+        c.fill();
+
+        c.beginPath();
+        c.moveTo(0, 0);
+        c.lineTo(r * 0.4, 0);
+        c.lineTo(r * 0.62, r * 0.36);
+        c.lineTo(r * 0.22, r * 0.36);
+        c.closePath();
+        c.fill();
+
+        c.fillStyle = '#111827';
+        c.font = `900 ${Math.max(5, Math.floor(r * 0.26))}px Arial`;
+        c.textAlign = 'center';
+        c.fillText('FUSO', 0, r * 0.72);
+        break;
+      }
+    }
+
+    c.restore();
+
+    // Thin outer border proportional to smaller ball size
+    c.beginPath();
+    c.arc(0, 0, r, 0, Math.PI * 2);
+    c.lineWidth = 1.5;
+    c.strokeStyle = 'rgba(255,255,255,0.85)';
+    c.stroke();
+
+    c.restore();
+  }
+
   const truckBrands = [
-    { name: "SCANIA", short: "SCANIA", bg: "#1d4ed8", text: "#ffffff", ring: "#ef4444" },
-    { name: "VOLVO", short: "VOLVO", bg: "#1e3a8a", text: "#ffffff", ring: "#93c5fd" },
-    { name: "MERCEDES", short: "BENZ", bg: "#334155", text: "#f8fafc", ring: "#cbd5e1" },
-    { name: "MAN", short: "MAN", bg: "#b91c1c", text: "#ffffff", ring: "#fca5a5" },
-    { name: "DAF", short: "DAF", bg: "#0284c7", text: "#ffffff", ring: "#bae6fd" },
-    { name: "IVECO", short: "IVECO", bg: "#2563eb", text: "#ffffff", ring: "#fde047" },
-    { name: "RENAULT", short: "RNLT", bg: "#eab308", text: "#0f172a", ring: "#ffffff" },
-    { name: "PETERBILT", short: "PTRBLT", bg: "#dc2626", text: "#ffffff", ring: "#facc15" },
-    { name: "KENWORTH", short: "KW", bg: "#991b1b", text: "#ffffff", ring: "#e2e8f0" },
-    { name: "FREIGHTLINER", short: "FRGHT", bg: "#475569", text: "#ffffff", ring: "#38bdf8" },
-    { name: "MACK", short: "MACK", bg: "#15803d", text: "#ffffff", ring: "#facc15" },
-    { name: "HINO", short: "HINO", bg: "#e11d48", text: "#ffffff", ring: "#fecdd3" },
-    { name: "ISUZU", short: "ISUZU", bg: "#dc2626", text: "#ffffff", ring: "#ffffff" },
-    { name: "TATA", short: "TATA", bg: "#1d4ed8", text: "#ffffff", ring: "#60a5fa" },
-    { name: "FORD", short: "FORD", bg: "#1e40af", text: "#ffffff", ring: "#93c5fd" },
-    { name: "MITSUBISHI", short: "FUSO", bg: "#b91c1c", text: "#ffffff", ring: "#fca5a5" }
+    { id: 'SCANIA', name: 'SCANIA' },
+    { id: 'VOLVO', name: 'VOLVO' },
+    { id: 'MERCEDES', name: 'MERCEDES-BENZ' },
+    { id: 'MAN', name: 'MAN' },
+    { id: 'DAF', name: 'DAF' },
+    { id: 'IVECO', name: 'IVECO' },
+    { id: 'RENAULT', name: 'RENAULT TRUCKS' },
+    { id: 'PETERBILT', name: 'PETERBILT' },
+    { id: 'KENWORTH', name: 'KENWORTH' },
+    { id: 'FREIGHTLINER', name: 'FREIGHTLINER' },
+    { id: 'MACK', name: 'MACK' },
+    { id: 'HINO', name: 'HINO' },
+    { id: 'ISUZU', name: 'ISUZU' },
+    { id: 'TATA', name: 'TATA MOTORS' },
+    { id: 'FORD', name: 'FORD TRUCKS' },
+    { id: 'FUSO', name: 'MITSUBISHI FUSO' }
   ];
 
   let width, height, centerX, centerY, arenaRadius;
   let balls = [];
   let ringAngle = 0;
-  const gapSize = 0.62; // Gap opening in radians (~35 degrees)
-  const ringSpeed = 0.024; // Spinning speed
+  const gapSize = 0.45; // Adjusted proportionally for smaller balls
+  const ringSpeed = 0.024;
   const gravity = 0.22;
   const bounce = 0.94;
   let gameOver = false;
 
-  // Sound synthesis (Simple crisp pop/bounce without external files)
   const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   function playPopSound(freq = 320, type = 'sine', duration = 0.09) {
     if (audioCtx.state === 'suspended') audioCtx.resume();
@@ -200,7 +603,7 @@
     height = canvas.height = window.innerHeight;
     centerX = width / 2;
     centerY = height / 2 + 10;
-    arenaRadius = Math.min(width, height) * 0.41;
+    arenaRadius = Math.min(width, height) * 0.42;
   }
 
   window.addEventListener('resize', resize);
@@ -212,12 +615,12 @@
     winnerOverlay.style.display = 'none';
     outBadgeEl.innerHTML = '<span>⚡</span> Battle Started!';
 
-    // Larger ball size for clear visibility
-    const ballRadius = Math.max(22, Math.min(width, height) * 0.048);
+    // 50% smaller ball radius compared to previous version
+    const ballRadius = Math.max(12.5, Math.min(width, height) * 0.0275);
 
     truckBrands.forEach((brand, i) => {
       const angle = (i / truckBrands.length) * Math.PI * 2;
-      const dist = arenaRadius * 0.38 * Math.random() + 15;
+      const dist = arenaRadius * 0.36 * Math.random() + 10;
       balls.push({
         ...brand,
         x: centerX + Math.cos(angle) * dist,
@@ -258,12 +661,10 @@
     for (let i = 0; i < balls.length; i++) {
       const b = balls[i];
 
-      // Gravity & movement
       b.vy += gravity;
       b.x += b.vx;
       b.y += b.vy;
 
-      // Air friction very slight
       b.vx *= 0.999;
       b.vy *= 0.999;
 
@@ -275,10 +676,8 @@
         const angle = Math.atan2(dy, dx);
         const inGap = isAngleInGap(angle, ringAngle, gapSize);
 
-        // Check collision with arena wall
         if (dist + b.r >= arenaRadius) {
           if (inGap) {
-            // Ball escapes through the gap!
             if (dist > arenaRadius + b.r * 0.4) {
               b.out = true;
               outBadgeEl.innerHTML = `<span>❌</span> ${b.name} is OUT!`;
@@ -287,20 +686,16 @@
               playPopSound(190, 'sawtooth', 0.18);
             }
           } else {
-            // Bounce off the ring wall
             const nx = dx / dist;
             const ny = dy / dist;
 
-            // Push back inside
             b.x = centerX + nx * (arenaRadius - b.r);
             b.y = centerY + ny * (arenaRadius - b.r);
 
-            // Reflect velocity + add slight spin kick
             const dot = b.vx * nx + b.vy * ny;
             b.vx = (b.vx - 2 * dot * nx) * bounce - ny * 0.6;
             b.vy = (b.vy - 2 * dot * ny) * bounce + nx * 0.6;
 
-            // Keep minimum energy so balls don't get stuck at bottom
             const speed = Math.hypot(b.vx, b.vy);
             if (speed < 4.5) {
               b.vx *= 1.25;
@@ -316,7 +711,6 @@
       }
     }
 
-    // Ball-to-ball collisions (for active balls)
     for (let i = 0; i < balls.length; i++) {
       for (let j = i + 1; j < balls.length; j++) {
         const b1 = balls[i];
@@ -359,8 +753,8 @@
       gameOver = true;
       setTimeout(() => {
         winnerNameEl.textContent = lastActive.name;
-        winnerNameEl.style.backgroundColor = lastActive.bg;
-        winnerNameEl.style.color = lastActive.text;
+        wCtx.clearRect(0, 0, 160, 160);
+        drawBrandLogo(wCtx, lastActive.id, 80, 80, 70);
         winnerOverlay.style.display = 'flex';
         playPopSound(520, 'triangle', 0.35);
       }, 600);
@@ -370,40 +764,20 @@
   function draw() {
     ctx.clearRect(0, 0, width, height);
 
-    // Draw Spinning Arena Ring with Gap
     ctx.save();
     ctx.beginPath();
     ctx.arc(centerX, centerY, arenaRadius, ringAngle + gapSize, ringAngle + Math.PI * 2);
     ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 7;
+    ctx.lineWidth = 6;
     ctx.lineCap = 'round';
     ctx.shadowColor = '#38bdf8';
     ctx.shadowBlur = 14;
     ctx.stroke();
     ctx.restore();
 
-    // Draw Truck Brand Balls
     balls.forEach(b => {
-      if (b.y - b.r > height + 100) return; // Off-screen cleanup
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
-      ctx.fillStyle = b.bg;
-      ctx.fill();
-
-      // Outer badge border
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = b.ring;
-      ctx.stroke();
-
-      // Brand Name / Badge Text inside large ball
-      ctx.fillStyle = b.text;
-      ctx.font = `900 ${Math.floor(b.r * 0.44)}px 'Segoe UI', Arial, sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(b.short, b.x, b.y + 1);
-      ctx.restore();
+      if (b.y - b.r > height + 100) return;
+      drawBrandLogo(ctx, b.id, b.x, b.y, b.r);
     });
   }
 
@@ -417,7 +791,6 @@
     initBalls();
   }
 
-  // Enable sound on first tap
   window.addEventListener('pointerdown', () => {
     if (audioCtx.state === 'suspended') audioCtx.resume();
   }, { once: true });
