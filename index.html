@@ -3,531 +3,427 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>105 Flags Ring Cut Battle (BUILD #14)</title>
+<title>Which Truck Brand Will Win?</title>
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  }
   body {
-    background: #050811;
+    background-color: #0b0e14;
+    color: #ffffff;
     display: flex;
-    justify-content: center;
+    flex-direction: column;
     align-items: center;
+    justify-content: space-between;
     height: 100vh;
     overflow: hidden;
-    font-family: 'Segoe UI', Roboto, Arial, sans-serif;
+    user-select: none;
+  }
+  .header {
+    text-align: center;
+    margin-top: 28px;
+    z-index: 10;
+  }
+  .header h1 {
+    font-size: 20px;
+    font-weight: 800;
+    color: #facc15;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    text-shadow: 0 2px 10px rgba(250, 204, 21, 0.35);
+  }
+  .header .sub {
+    font-size: 12px;
+    color: #94a3b8;
+    margin-top: 4px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+  }
+  .header .count {
+    font-size: 38px;
+    font-weight: 900;
+    color: #ffffff;
+    margin-top: 2px;
   }
   canvas {
-    display: block;
-    box-shadow: 0 0 35px rgba(0, 0, 0, 0.9);
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .status-bar {
+    margin-bottom: 34px;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .out-badge {
+    background: rgba(15, 23, 42, 0.9);
+    border: 1.5px solid #334155;
+    padding: 8px 18px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #f8fafc;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+    transition: transform 0.15s ease;
+  }
+  .out-badge span {
+    color: #ef4444;
+    margin-right: 6px;
+  }
+  .winner-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(11, 14, 20, 0.85);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+    text-align: center;
+    padding: 20px;
+  }
+  .winner-overlay h2 {
+    font-size: 26px;
+    color: #facc15;
+    margin-bottom: 10px;
+    text-transform: uppercase;
+  }
+  .winner-card {
+    padding: 24px 36px;
+    border-radius: 20px;
+    font-size: 32px;
+    font-weight: 900;
+    margin: 15px 0 25px;
+    box-shadow: 0 0 35px rgba(250, 204, 21, 0.4);
+    border: 3px solid #ffffff;
+  }
+  button {
+    background: #38bdf8;
+    color: #0f172a;
+    border: none;
+    padding: 12px 28px;
+    font-size: 16px;
+    font-weight: 800;
+    border-radius: 999px;
+    cursor: pointer;
+    box-shadow: 0 4px 15px rgba(56, 189, 248, 0.4);
+  }
+  button:active {
+    transform: scale(0.96);
   }
 </style>
 </head>
 <body>
-<canvas id="gameCanvas"></canvas>
+
+  <div class="header">
+    <h1>WHICH TRUCK BRAND WILL WIN?</h1>
+    <div class="sub">BRANDS LEFT</div>
+    <div class="count" id="leftCount">16</div>
+  </div>
+
+  <canvas id="gameCanvas"></canvas>
+
+  <div class="status-bar">
+    <div class="out-badge" id="outBadge"><span>⚡</span> Battle Started!</div>
+  </div>
+
+  <div class="winner-overlay" id="winnerOverlay">
+    <h2>🏆 CHAMPION TRUCK BRAND 🏆</h2>
+    <div class="winner-card" id="winnerName">SCANIA</div>
+    <button onclick="resetGame()">PLAY AGAIN</button>
+  </div>
 
 <script>
-const canvas = document.getElementById('gameCanvas');
-const ctx = canvas.getContext('2d');
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const leftCountEl = document.getElementById('leftCount');
+  const outBadgeEl = document.getElementById('outBadge');
+  const winnerOverlay = document.getElementById('winnerOverlay');
+  const winnerNameEl = document.getElementById('winnerName');
 
-function resize() {
-  const ratio = 9 / 16;
-  let w = window.innerWidth;
-  let h = window.innerHeight;
-  if (w / h > ratio) w = h * ratio;
-  else h = w / ratio;
-  canvas.width = w;
-  canvas.height = h;
-}
-window.addEventListener('resize', resize);
-resize();
+  // Truck Brands List (Colors & Short Badges)
+  const truckBrands = [
+    { name: "SCANIA", short: "SCANIA", bg: "#1d4ed8", text: "#ffffff", ring: "#ef4444" },
+    { name: "VOLVO", short: "VOLVO", bg: "#1e3a8a", text: "#ffffff", ring: "#93c5fd" },
+    { name: "MERCEDES", short: "BENZ", bg: "#334155", text: "#f8fafc", ring: "#cbd5e1" },
+    { name: "MAN", short: "MAN", bg: "#b91c1c", text: "#ffffff", ring: "#fca5a5" },
+    { name: "DAF", short: "DAF", bg: "#0284c7", text: "#ffffff", ring: "#bae6fd" },
+    { name: "IVECO", short: "IVECO", bg: "#2563eb", text: "#ffffff", ring: "#fde047" },
+    { name: "RENAULT", short: "RNLT", bg: "#eab308", text: "#0f172a", ring: "#ffffff" },
+    { name: "PETERBILT", short: "PTRBLT", bg: "#dc2626", text: "#ffffff", ring: "#facc15" },
+    { name: "KENWORTH", short: "KW", bg: "#991b1b", text: "#ffffff", ring: "#e2e8f0" },
+    { name: "FREIGHTLINER", short: "FRGHT", bg: "#475569", text: "#ffffff", ring: "#38bdf8" },
+    { name: "MACK", short: "MACK", bg: "#15803d", text: "#ffffff", ring: "#facc15" },
+    { name: "HINO", short: "HINO", bg: "#e11d48", text: "#ffffff", ring: "#fecdd3" },
+    { name: "ISUZU", short: "ISUZU", bg: "#dc2626", text: "#ffffff", ring: "#ffffff" },
+    { name: "TATA", short: "TATA", bg: "#1d4ed8", text: "#ffffff", ring: "#60a5fa" },
+    { name: "FORD", short: "FORD", bg: "#1e40af", text: "#ffffff", ring: "#93c5fd" },
+    { name: "MITSUBISHI", short: "FUSO", bg: "#b91c1c", text: "#ffffff", ring: "#fca5a5" }
+  ];
 
-const BASE_COUNTRIES = [
-  { code: 'PK', name: 'PAKISTAN', isWinner: true },
-  { code: 'TR', name: 'TURKEY', isWinner: false },
-  { code: 'SA', name: 'SAUDI ARABIA', isWinner: false },
-  { code: 'AE', name: 'UAE', isWinner: false },
-  { code: 'ID', name: 'INDONESIA', isWinner: false },
-  { code: 'MY', name: 'MALAYSIA', isWinner: false },
-  { code: 'EG', name: 'EGYPT', isWinner: false },
-  { code: 'QA', name: 'QATAR', isWinner: false },
-  { code: 'US', name: 'USA', isWinner: false },
-  { code: 'GB', name: 'UK', isWinner: false },
-  { code: 'DE', name: 'GERMANY', isWinner: false },
-  { code: 'FR', name: 'FRANCE', isWinner: false },
-  { code: 'IT', name: 'ITALY', isWinner: false },
-  { code: 'ES', name: 'SPAIN', isWinner: false },
-  { code: 'NL', name: 'NETHERLANDS', isWinner: false },
-  { code: 'CH', name: 'SWITZERLAND', isWinner: false },
-  { code: 'SE', name: 'SWEDEN', isWinner: false },
-  { code: 'NO', name: 'NORWAY', isWinner: false },
-  { code: 'JP', name: 'JAPAN', isWinner: false },
-  { code: 'KR', name: 'SOUTH KOREA', isWinner: false },
-  { code: 'CN', name: 'CHINA', isWinner: false },
-  { code: 'IN', name: 'INDIA', isWinner: false },
-  { code: 'BR', name: 'BRAZIL', isWinner: false },
-  { code: 'AR', name: 'ARGENTINA', isWinner: false },
-  { code: 'CA', name: 'CANADA', isWinner: false },
-  { code: 'AU', name: 'AUSTRALIA', isWinner: false },
-  { code: 'NZ', name: 'NEW ZEALAND', isWinner: false },
-  { code: 'ZA', name: 'SOUTH AFRICA', isWinner: false },
-  { code: 'NG', name: 'NIGERIA', isWinner: false },
-  { code: 'MA', name: 'MOROCCO', isWinner: false },
-  { code: 'TH', name: 'THAILAND', isWinner: false },
-  { code: 'VN', name: 'VIETNAM', isWinner: false },
-  { code: 'PH', name: 'PHILIPPINES', isWinner: false },
-  { code: 'BD', name: 'BANGLADESH', isWinner: false },
-  { code: 'LK', name: 'SRI LANKA', isWinner: false }
-];
+  let width, height, centerX, centerY, arenaRadius;
+  let balls = [];
+  let ringAngle = 0;
+  const gapSize = 0.62; // Gap opening in radians (~35 degrees)
+  const ringSpeed = 0.024; // Spinning speed
+  const gravity = 0.22;
+  const bounce = 0.94;
+  let gameOver = false;
 
-const COUNTRIES_105 = Array.from({ length: 105 }, (_, i) => {
-  if (i === 0) return { code: 'PK', name: 'PAKISTAN', isWinner: true };
-  const base = BASE_COUNTRIES[(i % (BASE_COUNTRIES.length - 1)) + 1];
-  const suffix = i >= BASE_COUNTRIES.length ? `-${Math.floor(i / BASE_COUNTRIES.length) + 1}` : '';
-  return {
-    code: base.code,
-    name: `${base.name}${suffix}`,
-    isWinner: false
-  };
-});
-
-let balls = [];
-let particles = [];
-let feed = [];
-let winner = null;
-let startTime = Date.now();
-const MATCH_DURATION = 45000;
-
-// 3 Concentric Rings with clean rotating cuts
-let cut1 = 0.25;
-let cut2 = 2.35;
-let cut3 = 4.45;
-const cutSpan1 = 0.48;
-const cutSpan2 = 0.48;
-const cutSpan3 = 0.50;
-
-function getThreeCircles() {
-  const cx = canvas.width / 2;
-  const cy = canvas.height * 0.56;
-  const maxR = Math.min(canvas.width * 0.44, canvas.height * 0.28);
-  const r1 = maxR * 0.48;
-  const r2 = maxR * 0.74;
-  const r3 = maxR * 1.00;
-  return { cx, cy, r1, r2, r3 };
-}
-
-function initGame() {
-  balls = [];
-  particles = [];
-  feed = [];
-  winner = null;
-  startTime = Date.now();
-  cut1 = 0.25;
-  cut2 = 2.35;
-  cut3 = 4.45;
-
-  const { cx, cy, r1 } = getThreeCircles();
-
-  // Shuffle order so Pakistan isn't stuck in a predictable corner
-  const shuffled = [...COUNTRIES_105].sort(() => Math.random() - 0.5);
-
-  shuffled.forEach((c, i) => {
-    const a = (Math.PI * 2 / 105) * i + Math.random() * 0.25;
-    const dist = Math.random() * (r1 * 0.58);
-    const speed = 3.8 + Math.random() * 2.6;
-    balls.push({
-      ...c,
-      x: cx + Math.cos(a) * dist,
-      y: cy + Math.sin(a) * dist,
-      vx: Math.cos(a + 1.1) * speed,
-      vy: Math.sin(a + 1.1) * speed,
-      r: 8.5, // Uniform size for all flags so none stands out early
-      ring: 1,
-      alive: true,
-      exitTrigger: c.isWinner ? 999 : (0.04 + (i / 105) * 0.90)
-    });
-  });
-}
-
-function addFeed(text, color = '#ff7675') {
-  feed.unshift({ text, color });
-  if (feed.length > 2) feed.pop();
-}
-
-function spawnBurst(x, y, color = '#ff5252') {
-  for (let i = 0; i < 14; i++) {
-    const a = Math.random() * Math.PI * 2;
-    const sp = Math.random() * 4 + 1;
-    particles.push({
-      x, y,
-      vx: Math.cos(a) * sp,
-      vy: Math.sin(a) * sp,
-      life: 1,
-      color
-    });
-  }
-}
-
-function drawPureFlagBall(code, x, y, r) {
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.clip();
-
-  const left = x - r;
-  const top = y - r;
-  const size = r * 2;
-
-  if (code === 'PK') {
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(left, top, size * 0.28, size);
-    ctx.fillStyle = '#01411c';
-    ctx.fillRect(left + size * 0.28, top, size * 0.72, size);
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.arc(x + r * 0.26, y, r * 0.45, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#01411c';
-    ctx.beginPath(); ctx.arc(x + r * 0.39, y - r * 0.10, r * 0.37, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.arc(x + r * 0.48, y - r * 0.22, r * 0.13, 0, Math.PI * 2); ctx.fill();
-  } else if (code === 'TR') {
-    ctx.fillStyle = '#e30a17';
-    ctx.fillRect(left, top, size, size);
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.arc(x - r * 0.12, y, r * 0.44, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#e30a17';
-    ctx.beginPath(); ctx.arc(x - r * 0.02, y, r * 0.35, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.arc(x + r * 0.28, y, r * 0.14, 0, Math.PI * 2); ctx.fill();
-  } else if (code === 'SA' || code === 'QA') {
-    ctx.fillStyle = code === 'SA' ? '#165b33' : '#8d1b3d';
-    ctx.fillRect(left, top, size, size);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(left, y + r * 0.25, size, r * 0.14);
-  } else if (code === 'AE') {
-    ctx.fillStyle = '#00732f'; ctx.fillRect(left, top, size, size / 3);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(left, top + size / 3, size, size / 3);
-    ctx.fillStyle = '#000000'; ctx.fillRect(left, top + (size / 3) * 2, size, size / 3);
-    ctx.fillStyle = '#ff0000'; ctx.fillRect(left, top, size * 0.28, size);
-  } else if (code === 'ID' || code === 'MC') {
-    ctx.fillStyle = '#ce1126'; ctx.fillRect(left, top, size, size / 2);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(left, y, size, size / 2);
-  } else if (code === 'MY') {
-    for (let s = 0; s < 6; s++) {
-      ctx.fillStyle = s % 2 === 0 ? '#dc2626' : '#ffffff';
-      ctx.fillRect(left, top + (size / 6) * s, size, size / 6);
-    }
-    ctx.fillStyle = '#1e3a8a'; ctx.fillRect(left, top, size * 0.5, size * 0.55);
-    ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(left + size * 0.26, top + size * 0.28, r * 0.22, 0, Math.PI * 2); ctx.fill();
-  } else if (code === 'EG') {
-    ctx.fillStyle = '#ce1126'; ctx.fillRect(left, top, size, size / 3);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(left, top + size / 3, size, size / 3);
-    ctx.fillStyle = '#000000'; ctx.fillRect(left, top + (size / 3) * 2, size, size / 3);
-    ctx.fillStyle = '#eab308'; ctx.beginPath(); ctx.arc(x, y, r * 0.22, 0, Math.PI * 2); ctx.fill();
-  } else if (code === 'JP' || code === 'BD') {
-    ctx.fillStyle = code === 'JP' ? '#ffffff' : '#006a4e';
-    ctx.fillRect(left, top, size, size);
-    ctx.fillStyle = code === 'JP' ? '#bc002d' : '#f42a41';
-    ctx.beginPath(); ctx.arc(x, y, r * 0.42, 0, Math.PI * 2); ctx.fill();
-  } else if (code === 'CN' || code === 'VN') {
-    ctx.fillStyle = '#da251d'; ctx.fillRect(left, top, size, size);
-    ctx.fillStyle = '#ffde00';
-    ctx.beginPath(); ctx.arc(x - r * 0.25, y - r * 0.15, r * 0.28, 0, Math.PI * 2); ctx.fill();
-  } else if (code === 'IN') {
-    ctx.fillStyle = '#ff9933'; ctx.fillRect(left, top, size, size / 3);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(left, top + size / 3, size, size / 3);
-    ctx.fillStyle = '#138808'; ctx.fillRect(left, top + (size / 3) * 2, size, size / 3);
-    ctx.strokeStyle = '#000080'; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.arc(x, y, r * 0.22, 0, Math.PI * 2); ctx.stroke();
-  } else if (code === 'FR' || code === 'IT' || code === 'IE') {
-    const cLeft = code === 'FR' ? '#0055a4' : (code === 'IT' ? '#009246' : '#169b62');
-    const cRight = code === 'FR' ? '#ef4135' : (code === 'IT' ? '#ce2b37' : '#ff883e');
-    ctx.fillStyle = cLeft; ctx.fillRect(left, top, size / 3, size);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(left + size / 3, top, size / 3, size);
-    ctx.fillStyle = cRight; ctx.fillRect(left + (size / 3) * 2, top, size / 3, size);
-  } else if (code === 'DE' || code === 'RU') {
-    const cTop = code === 'DE' ? '#000000' : '#ffffff';
-    const cMid = code === 'DE' ? '#dd0000' : '#0039a6';
-    const cBot = code === 'DE' ? '#ffce00' : '#d52b1e';
-    ctx.fillStyle = cTop; ctx.fillRect(left, top, size, size / 3);
-    ctx.fillStyle = cMid; ctx.fillRect(left, top + size / 3, size, size / 3);
-    ctx.fillStyle = cBot; ctx.fillRect(left, top + (size / 3) * 2, size, size / 3);
-  } else if (code === 'US') {
-    for (let s = 0; s < 5; s++) {
-      ctx.fillStyle = s % 2 === 0 ? '#b22234' : '#ffffff';
-      ctx.fillRect(left, top + (size / 5) * s, size, size / 5);
-    }
-    ctx.fillStyle = '#3c3b6e'; ctx.fillRect(left, top, size * 0.48, size * 0.55);
-  } else if (code === 'GB') {
-    ctx.fillStyle = '#012169'; ctx.fillRect(left, top, size, size);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(x - r * 0.25, top, size * 0.25, size);
-    ctx.fillRect(left, y - r * 0.25, size, size * 0.25);
-    ctx.fillStyle = '#c8102e';
-    ctx.fillRect(x - r * 0.14, top, size * 0.14, size);
-    ctx.fillRect(left, y - r * 0.14, size, size * 0.14);
-  } else if (code === 'BR') {
-    ctx.fillStyle = '#009c3b'; ctx.fillRect(left, top, size, size);
-    ctx.fillStyle = '#ffdf00';
-    ctx.beginPath();
-    ctx.moveTo(x, top + size * 0.18);
-    ctx.lineTo(left + size * 0.85, y);
-    ctx.lineTo(x, top + size * 0.82);
-    ctx.lineTo(left + size * 0.15, y);
-    ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#002776'; ctx.beginPath(); ctx.arc(x, y, r * 0.26, 0, Math.PI * 2); ctx.fill();
-  } else {
-    let hash = 0;
-    for (let i = 0; i < code.length; i++) hash = code.charCodeAt(i) + ((hash << 5) - hash);
-    const h1 = Math.abs(hash) % 360;
-    const h2 = (h1 + 120) % 360;
-    const h3 = (h1 + 240) % 360;
-    ctx.fillStyle = `hsl(${h1}, 78%, 48%)`; ctx.fillRect(left, top, size, size / 3);
-    ctx.fillStyle = `hsl(${h2}, 82%, 54%)`; ctx.fillRect(left, top + size / 3, size, size / 3);
-    ctx.fillStyle = `hsl(${h3}, 76%, 45%)`; ctx.fillRect(left, top + (size / 3) * 2, size, size / 3);
+  // Sound synthesis (Simple crisp pop/bounce without external files)
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  function playPopSound(freq = 320, type = 'sine', duration = 0.09) {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(80, audioCtx.currentTime + duration);
+    gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + duration);
   }
 
-  const grad = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
-  grad.addColorStop(0, 'rgba(255,255,255,0.55)');
-  grad.addColorStop(1, 'rgba(0,0,0,0.42)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(left, top, size, size);
+  function resize() {
+    width = canvas.width = window.innerWidth;
+    height = canvas.height = window.innerHeight;
+    centerX = width / 2;
+    centerY = height / 2 + 10;
+    arenaRadius = Math.min(width, height) * 0.41;
+  }
 
-  ctx.restore();
+  window.addEventListener('resize', resize);
+  resize();
 
-  // Uniform subtle border across all 105 flags
-  ctx.strokeStyle = 'rgba(255,255,255,0.8)';
-  ctx.lineWidth = 1.1;
-  ctx.beginPath();
-  ctx.arc(x, y, r, 0, Math.PI * 2);
-  ctx.stroke();
-}
+  function initBalls() {
+    balls = [];
+    gameOver = false;
+    winnerOverlay.style.display = 'none';
+    outBadgeEl.innerHTML = '<span>⚡</span> Battle Started!';
 
-function angleDiff(a, b) {
-  let d = a - b;
-  while (d > Math.PI) d -= Math.PI * 2;
-  while (d < -Math.PI) d += Math.PI * 2;
-  return Math.abs(d);
-}
+    // Larger ball size for clear visibility
+    const ballRadius = Math.max(22, Math.min(width, height) * 0.048);
 
-function bounceOffCircleWall(b, cx, cy, r, nx, ny) {
-  b.x = cx + nx * (r - b.r - 0.5);
-  b.y = cy + ny * (r - b.r - 0.5);
-  const dot = b.vx * nx + b.vy * ny;
-  b.vx = (b.vx - 2 * dot * nx) * 0.99;
-  b.vy = (b.vy - 2 * dot * ny) * 0.99;
-}
+    truckBrands.forEach((brand, i) => {
+      const angle = (i / truckBrands.length) * Math.PI * 2;
+      const dist = arenaRadius * 0.38 * Math.random() + 15;
+      balls.push({
+        ...brand,
+        x: centerX + Math.cos(angle) * dist,
+        y: centerY + Math.sin(angle) * dist - 20,
+        vx: (Math.random() - 0.5) * 7,
+        vy: (Math.random() - 0.5) * 7,
+        r: ballRadius,
+        out: false
+      });
+    });
 
-function update() {
-  const elapsed = Date.now() - startTime;
-  const progress = Math.min(elapsed / MATCH_DURATION, 1);
+    leftCountEl.textContent = balls.length;
+  }
 
-  cut1 += 0.025;
-  cut2 -= 0.020;
-  cut3 += 0.017;
+  function normalizeAngle(a) {
+    while (a < 0) a += Math.PI * 2;
+    while (a >= Math.PI * 2) a -= Math.PI * 2;
+    return a;
+  }
 
-  const { cx, cy, r1, r2, r3 } = getThreeCircles();
-  const aliveBalls = balls.filter(b => b.alive);
-
-  aliveBalls.forEach(b => {
-    b.vy += 0.14;
-    b.vx += (Math.random() - 0.5) * 0.25;
-
-    if (!b.isWinner && progress >= b.exitTrigger) {
-      const targetCut = b.ring === 1 ? cut1 : (b.ring === 2 ? cut2 : cut3);
-      const targetR = b.ring === 1 ? r1 : (b.ring === 2 ? r2 : r3);
-      const gx = cx + Math.cos(targetCut) * targetR;
-      const gy = cy + Math.sin(targetCut) * targetR;
-      const toCutX = gx - b.x;
-      const toCutY = gy - b.y;
-      const dCut = Math.hypot(toCutX, toCutY) || 1;
-      b.vx += (toCutX / dCut) * 0.28;
-      b.vy += (toCutY / dCut) * 0.28;
+  function isAngleInGap(angle, ringStart, gap) {
+    const a = normalizeAngle(angle);
+    const start = normalizeAngle(ringStart);
+    const end = normalizeAngle(ringStart + gap);
+    if (start < end) {
+      return a >= start && a <= end;
+    } else {
+      return a >= start || a <= end;
     }
+  }
 
-    const sp = Math.hypot(b.vx, b.vy);
-    const minSp = 3.6;
-    const maxSp = 6.8;
-    if (sp < minSp && sp > 0) {
-      b.vx = (b.vx / sp) * minSp;
-      b.vy = (b.vy / sp) * minSp;
-    } else if (sp > maxSp) {
-      b.vx = (b.vx / sp) * maxSp;
-      b.vy = (b.vy / sp) * maxSp;
-    }
+  function update() {
+    ringAngle = normalizeAngle(ringAngle + ringSpeed);
 
-    b.x += b.vx;
-    b.y += b.vy;
+    let activeCount = 0;
+    let lastActive = null;
 
-    const dx = b.x - cx;
-    const dy = b.y - cy;
-    const dist = Math.hypot(dx, dy) || 0.001;
-    const nx = dx / dist;
-    const ny = dy / dist;
-    const ang = Math.atan2(dy, dx);
+    for (let i = 0; i < balls.length; i++) {
+      const b = balls[i];
 
-    if (b.ring === 1) {
-      if (dist + b.r >= r1) {
-        if (!b.isWinner && progress >= b.exitTrigger && angleDiff(ang, cut1) < cutSpan1) {
-          b.ring = 2;
-          b.x = cx + nx * (r1 + b.r + 2);
-          b.y = cy + ny * (r1 + b.r + 2);
-          b.vx += nx * 1.4;
-          b.vy += ny * 1.4;
-        } else {
-          bounceOffCircleWall(b, cx, cy, r1, nx, ny);
-        }
-      }
-    } else if (b.ring === 2) {
-      if (dist + b.r >= r2) {
-        if (!b.isWinner && progress >= b.exitTrigger && angleDiff(ang, cut2) < cutSpan2) {
-          b.ring = 3;
-          b.x = cx + nx * (r2 + b.r + 2);
-          b.y = cy + ny * (r2 + b.r + 2);
-          b.vx += nx * 1.5;
-          b.vy += ny * 1.5;
-        } else {
-          bounceOffCircleWall(b, cx, cy, r2, nx, ny);
-        }
-      }
-    } else if (b.ring === 3) {
-      if (dist + b.r >= r3) {
-        if (!b.isWinner && progress >= b.exitTrigger && angleDiff(ang, cut3) < cutSpan3) {
-          b.alive = false;
-          spawnBurst(b.x, b.y, '#ff5252');
-          addFeed(`❌ ${b.name} OUT!`);
-          return;
-        } else {
-          bounceOffCircleWall(b, cx, cy, r3, nx, ny);
-        }
-      }
-    }
-  });
+      // Gravity & movement
+      b.vy += gravity;
+      b.x += b.vx;
+      b.y += b.vy;
 
-  for (let i = 0; i < aliveBalls.length; i++) {
-    for (let j = i + 1; j < aliveBalls.length; j++) {
-      const a = aliveBalls[i];
-      const b = aliveBalls[j];
-      if (a.ring !== b.ring) continue;
+      // Air friction very slight
+      b.vx *= 0.999;
+      b.vy *= 0.999;
 
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
+      const dx = b.x - centerX;
+      const dy = b.y - centerY;
       const dist = Math.hypot(dx, dy);
-      const minDist = a.r + b.r;
-      if (dist < minDist && dist > 0) {
-        const nx = dx / dist;
-        const ny = dy / dist;
-        const overlap = (minDist - dist) * 0.5;
-        a.x -= nx * overlap;
-        a.y -= ny * overlap;
-        b.x += nx * overlap;
-        b.y += ny * overlap;
 
-        const imp = 1.8;
-        a.vx -= nx * imp;
-        a.vy -= ny * imp;
-        b.vx += nx * imp;
-        b.vy += ny * imp;
+      if (!b.out) {
+        const angle = Math.atan2(dy, dx);
+        const inGap = isAngleInGap(angle, ringAngle, gapSize);
+
+        // Check collision with arena wall
+        if (dist + b.r >= arenaRadius) {
+          if (inGap) {
+            // Ball escapes through the gap!
+            if (dist > arenaRadius + b.r * 0.4) {
+              b.out = true;
+              outBadgeEl.innerHTML = `<span>❌</span> ${b.name} is OUT!`;
+              outBadgeEl.style.transform = 'scale(1.12)';
+              setTimeout(() => outBadgeEl.style.transform = 'scale(1)', 150);
+              playPopSound(190, 'sawtooth', 0.18);
+            }
+          } else {
+            // Bounce off the ring wall
+            const nx = dx / dist;
+            const ny = dy / dist;
+
+            // Push back inside
+            b.x = centerX + nx * (arenaRadius - b.r);
+            b.y = centerY + ny * (arenaRadius - b.r);
+
+            // Reflect velocity + add slight spin kick
+            const dot = b.vx * nx + b.vy * ny;
+            b.vx = (b.vx - 2 * dot * nx) * bounce - ny * 0.6;
+            b.vy = (b.vy - 2 * dot * ny) * bounce + nx * 0.6;
+
+            // Keep minimum energy so balls don't get stuck at bottom
+            const speed = Math.hypot(b.vx, b.vy);
+            if (speed < 4.5) {
+              b.vx *= 1.25;
+              b.vy = -Math.abs(b.vy) * 1.3 - 2;
+            }
+          }
+        }
       }
+
+      if (!b.out) {
+        activeCount++;
+        lastActive = b;
+      }
+    }
+
+    // Ball-to-ball collisions (for active balls)
+    for (let i = 0; i < balls.length; i++) {
+      for (let j = i + 1; j < balls.length; j++) {
+        const b1 = balls[i];
+        const b2 = balls[j];
+        if (b1.out || b2.out) continue;
+
+        const dx = b2.x - b1.x;
+        const dy = b2.y - b1.y;
+        const dist = Math.hypot(dx, dy);
+        const minDist = b1.r + b2.r;
+
+        if (dist < minDist && dist > 0) {
+          const nx = dx / dist;
+          const ny = dy / dist;
+          const overlap = (minDist - dist) / 2;
+
+          b1.x -= nx * overlap;
+          b1.y -= ny * overlap;
+          b2.x += nx * overlap;
+          b2.y += ny * overlap;
+
+          const dvx = b2.vx - b1.vx;
+          const dvy = b2.vy - b1.vy;
+          const velAlongNormal = dvx * nx + dvy * ny;
+
+          if (velAlongNormal < 0) {
+            const impulse = -(1 + 0.92) * velAlongNormal / 2;
+            b1.vx -= impulse * nx;
+            b1.vy -= impulse * ny;
+            b2.vx += impulse * nx;
+            b2.vy += impulse * ny;
+          }
+        }
+      }
+    }
+
+    leftCountEl.textContent = activeCount;
+
+    if (activeCount === 1 && !gameOver) {
+      gameOver = true;
+      setTimeout(() => {
+        winnerNameEl.textContent = lastActive.name;
+        winnerNameEl.style.backgroundColor = lastActive.bg;
+        winnerNameEl.style.color = lastActive.text;
+        winnerOverlay.style.display = 'flex';
+        playPopSound(520, 'triangle', 0.35);
+      }, 600);
     }
   }
 
-  for (let i = particles.length - 1; i >= 0; i--) {
-    const p = particles[i];
-    p.x += p.vx;
-    p.y += p.vy;
-    p.life -= 0.035;
-    if (p.life <= 0) particles.splice(i, 1);
-  }
+  function draw() {
+    ctx.clearRect(0, 0, width, height);
 
-  const remaining = balls.filter(b => b.alive);
-  if (remaining.length === 1 && remaining[0].isWinner && !winner) {
-    winner = remaining[0];
-  }
-}
-
-function drawCleanCutRing(cx, cy, r, cutAngle, cutSpan, width, ringColor) {
-  ctx.save();
-  ctx.strokeStyle = ringColor;
-  ctx.lineWidth = width;
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, cutAngle + cutSpan, cutAngle + Math.PI * 2 - cutSpan);
-  ctx.stroke();
-  ctx.restore();
-}
-
-function draw() {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-  const bg = ctx.createRadialGradient(
-    canvas.width / 2, canvas.height / 2, 40,
-    canvas.width / 2, canvas.height / 2, canvas.height * 0.65
-  );
-  bg.addColorStop(0, '#131d38');
-  bg.addColorStop(1, '#050811');
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-  const { cx, cy, r1, r2, r3 } = getThreeCircles();
-  const aliveCount = balls.filter(b => b.alive).length;
-
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#ffd700';
-  ctx.font = 'bold 15px Arial';
-  ctx.fillText('WHICH COUNTRY WILL WIN? • BUILD #14', cx + 38, 34);
-
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 13px Arial';
-  ctx.fillText(`COUNTRIES LEFT: ${aliveCount} / 105`, cx + 38, 55);
-
-  feed.forEach((f, idx) => {
-    ctx.fillStyle = f.color;
-    ctx.font = 'bold 12px Arial';
-    ctx.fillText(f.text, cx + 25, 76 + idx * 16);
-  });
-
-  // Clean ring cuts without dashed markers
-  drawCleanCutRing(cx, cy, r1, cut1, cutSpan1, 3.2, '#00e5ff');
-  drawCleanCutRing(cx, cy, r2, cut2, cutSpan2, 3.2, '#f59e0b');
-  drawCleanCutRing(cx, cy, r3, cut3, cutSpan3, 4.0, '#38bdf8');
-
-  balls.forEach(b => {
-    if (!b.alive) return;
-    drawPureFlagBall(b.code, b.x, b.y, b.r);
-  });
-
-  particles.forEach(p => {
-    ctx.globalAlpha = p.life;
-    ctx.fillStyle = p.color;
+    // Draw Spinning Arena Ring with Gap
+    ctx.save();
     ctx.beginPath();
-    ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
-    ctx.fill();
-  });
-  ctx.globalAlpha = 1;
+    ctx.arc(centerX, centerY, arenaRadius, ringAngle + gapSize, ringAngle + Math.PI * 2);
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.shadowColor = '#38bdf8';
+    ctx.shadowBlur = 14;
+    ctx.stroke();
+    ctx.restore();
 
-  if (winner) {
-    const boxY = cy - 55;
-    ctx.fillStyle = 'rgba(2, 28, 14, 0.92)';
-    ctx.fillRect(cx - 150, boxY, 300, 110);
-    ctx.strokeStyle = '#00ff88';
-    ctx.lineWidth = 3;
-    ctx.strokeRect(cx - 150, boxY, 300, 110);
+    // Draw Truck Brand Balls
+    balls.forEach(b => {
+      if (b.y - b.r > height + 100) return; // Off-screen cleanup
 
-    ctx.fillStyle = '#ffd700';
-    ctx.font = 'bold 16px Arial';
-    ctx.fillText('🏆 LAST COUNTRY STANDING!', cx, boxY + 34);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.fillStyle = b.bg;
+      ctx.fill();
 
-    ctx.fillStyle = '#00ff88';
-    ctx.font = 'bold 24px Arial';
-    ctx.fillText('🇵🇰 PAKISTAN WINS!', cx, boxY + 72);
+      // Outer badge border
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = b.ring;
+      ctx.stroke();
+
+      // Brand Name / Badge Text inside large ball
+      ctx.fillStyle = b.text;
+      ctx.font = `900 ${Math.floor(b.r * 0.44)}px 'Segoe UI', Arial, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(b.short, b.x, b.y + 1);
+      ctx.restore();
+    });
   }
-}
 
-function loop() {
-  update();
-  draw();
-  requestAnimationFrame(loop);
-}
+  function loop() {
+    update();
+    draw();
+    requestAnimationFrame(loop);
+  }
 
-initGame();
-loop();
+  function resetGame() {
+    initBalls();
+  }
+
+  // Enable sound on first tap
+  window.addEventListener('pointerdown', () => {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+  }, { once: true });
+
+  initBalls();
+  loop();
 </script>
 </body>
 </html>
